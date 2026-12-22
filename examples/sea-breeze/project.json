@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "title": "海风柠檬茶",
+  "canonical_svg": "artwork.svg",
+  "output_mode": "vector-strict",
+  "target_layers": 12,
+  "style": "Summer travel illustration in geometric cut-paper shapes",
+  "procedural_seed": 621,
+  "reference_provenance": "Original vector example for a terrace still life. No reference photo, gen-AI bitmap or remote asset. The background is complete beneath movable objects."
+}

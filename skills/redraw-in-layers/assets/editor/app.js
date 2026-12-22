@@ -166,6 +166,7 @@ const TRANSLATIONS = {
     svgLoadFailed: "SVG 载入失败",
     serverNoProject: "本地服务没有提供示例工程。",
     workflowModeLabel: "工作模式",
+    dailyWorkspace: "日常画室",
     guidedMode: "引导创作",
     expertMode: "艺术指导",
     guidedDesignKicker: "DESIGN PRESETS",
@@ -486,6 +487,7 @@ const TRANSLATIONS = {
     svgLoadFailed: "SVG failed to load",
     serverNoProject: "The local server did not provide a demo project.",
     workflowModeLabel: "Workflow mode",
+    dailyWorkspace: "Daily studio",
     guidedMode: "Guided",
     expertMode: "Art Direction",
     guidedDesignKicker: "DESIGN PRESETS",
@@ -1919,6 +1921,7 @@ async function loadSvgText(text, sourceName, projectMeta = null) {
   state.request = null;
   state.projectMeta = projectMeta;
   state.serverConnected = Boolean(projectMeta);
+  document.querySelector(".daily-link").hidden = !state.serverConnected;
   state.history = Array.isArray(projectMeta?.history?.snapshots) ? projectMeta.history.snapshots : [];
   state.designPlan = projectMeta?.design_plan || null;
   state.designPresets = Array.isArray(projectMeta?.design_presets) ? projectMeta.design_presets : [];
@@ -2136,6 +2139,11 @@ function expandedSelectionIds() {
 }
 
 function renderSelection() {
+  // A hidden, locked or deselected layer no longer contributes any object IDs.
+  for (const id of state.selectedObjectIds) {
+    const node = state.svg?.getElementById(id);
+    if (!node || !state.selectedIds.has(findOwningLayer(node)?.id)) state.selectedObjectIds.delete(id);
+  }
   elements.selectionOverlay.replaceChildren();
   state.layers.forEach((layer) => {
     layer.node.classList.toggle("lr-is-selected", state.selectedIds.has(layer.id));
@@ -2211,6 +2219,13 @@ function renderSelection() {
 }
 
 function setMode(mode) {
+  if (mode !== state.mode) {
+    state.bbox = null;
+    if (["brush", "lasso"].includes(mode) && state.maskMeta && state.maskMeta.selection_mode !== mode) {
+      state.maskMeta = null;
+      state.maskDirty = true;
+    }
+  }
   state.mode = mode;
   document.querySelectorAll(".mode-button").forEach((button) => {
     button.classList.toggle("is-active", button.dataset.mode === mode);
@@ -2242,7 +2257,7 @@ function updateActionAvailability() {
   const hasInstruction = elements.instructionInput.value.trim().length > 0;
   const hasScope = state.mode === "semantic-text" || state.selectedIds.size > 0;
   const hasMask = !["lasso", "brush"].includes(state.mode) || state.maskDirty || state.maskMeta;
-  elements.buildRequestButton.disabled = !(state.svg && hasInstruction && hasScope && hasMask);
+  elements.buildRequestButton.disabled = !(state.svg && hasInstruction && hasScope && hasMask && (state.mode !== "bbox" || state.bbox));
 }
 
 function invalidateRequest() {
@@ -2451,15 +2466,10 @@ function finishBoxSelection(event) {
   state.ignoreClick = true;
   window.setTimeout(() => { state.ignoreClick = false; }, 0);
 
-  if (selectionRect.width < 6 && selectionRect.height < 6) {
-    const target = document.elementFromPoint(event.clientX, event.clientY);
-    const layerNode = projectIsRaster()
-      ? rasterLayerAtPoint(event.clientX, event.clientY)
-      : findOwningLayer(target);
-    if (layerNode) {
-      const objectId = projectIsRaster() ? null : target?.id;
-      selectLayer(layerNode.id, event.ctrlKey || event.metaKey || event.shiftKey, objectId);
-    }
+  state.bbox = null;
+  if (selectionRect.width < 2 || selectionRect.height < 2) {
+    clearSelection();
+    showToast(t("bboxPrompt"));
     return;
   }
 
@@ -2472,7 +2482,7 @@ function finishBoxSelection(event) {
       state.selectedIds.add(layer.id);
       if (!projectIsRaster()) {
         layer.node.querySelectorAll(GRAPHIC_SELECTOR).forEach((object) => {
-          if (!object.id || state.selectedObjectIds.size >= 100) return;
+          if (!object.id) return;
           const objectRect = object.getBoundingClientRect();
           if (objectRect.width > 0 && objectRect.height > 0 && intersects(selectionRect, objectRect)) {
             state.selectedObjectIds.add(object.id);
@@ -2490,10 +2500,15 @@ function finishBoxSelection(event) {
   const svgEnd = pointToSvg(right, bottom);
   if (svgStart && svgEnd && state.svg) {
     const [viewX, viewY, viewWidth, viewHeight] = viewBoxValues(state.svg);
-    const x = Math.min(svgStart.x, svgEnd.x);
-    const y = Math.min(svgStart.y, svgEnd.y);
-    const width = Math.abs(svgEnd.x - svgStart.x);
-    const height = Math.abs(svgEnd.y - svgStart.y);
+    const x = Math.max(viewX, Math.min(svgStart.x, svgEnd.x));
+    const y = Math.max(viewY, Math.min(svgStart.y, svgEnd.y));
+    const width = Math.min(viewX + viewWidth, Math.max(svgEnd.x, svgStart.x)) - x;
+    const height = Math.min(viewY + viewHeight, Math.max(svgEnd.y, svgStart.y)) - y;
+    if (width <= 0 || height <= 0) {
+      clearSelection();
+      showToast(t("bboxNoHit"));
+      return;
+    }
     state.bbox = {
       svg: [x, y, width, height],
       normalized: [
@@ -2584,6 +2599,10 @@ async function persistMask() {
 async function buildEditRequest() {
   const instruction = elements.instructionInput.value.trim();
   if (!state.svg || !instruction) return null;
+  if (state.mode === "bbox" && !state.bbox) {
+    showToast(t("bboxPrompt"));
+    return null;
+  }
   if (state.mode !== "semantic-text" && !state.selectedIds.size) {
     showToast(t("selectFirst"));
     return null;

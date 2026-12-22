@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>日常画室 · 叠绘</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="daily.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><circle fill="#d75d40" cx="24" cy="10" r="7"/><path fill="#85a7a0" d="M2 9Q15 9 24 24L18 28Q7 20 2 23Z"/><path fill="#1d4648" d="M2 24Q9 19 19 24Q29 15 38 14L37 28Q29 27 19 35Q12 29 3 31Z"/><path stroke="#fffefa" fill="none" stroke-width="1.2" d="M2 26Q11 25 19 30Q28 21 38 20"/></svg><strong>叠绘</strong><span>日常画室</span></div>
+  <div class="title"><button id="album" aria-haspopup="dialog" title="切换画册作品"><i data-icon="book"></i><b id="title">画册</b><i data-icon="down"></i></button><small id="status" role="status">正在准备画布…</small></div>
+  <nav>
+    <button id="open" title="打开照片、SVG 或 .draw.json 画稿"><i data-icon="folder"></i>打开</button>
+    <input type="file" id="file" hidden accept=".draw.json,.json,.svg,.png,.jpg,.jpeg,.webp">
+    <button id="pack" title="下载含原图、调整和收藏版本的可编辑画稿"><i data-icon="save"></i>保存画稿</button>
+    <button id="export" class="primary"><i data-icon="export"></i><span id="exportName">导出 PNG</span></button>
+  </nav>
+</header>
+<main>
+  <section class="desk" aria-label="画布">
+    <div class="toolbar">
+      <div class="controls">
+        <button id="undo" title="撤销 Ctrl Z" aria-label="撤销"><i data-icon="undo"></i></button>
+        <button id="redo" title="重做 Ctrl Shift Z" aria-label="重做"><i data-icon="redo"></i></button>
+        <button id="compare" aria-pressed="false">看原作</button>
+      </div>
+      <div class="controls">
+        <button id="move" aria-pressed="true" title="移动对象"><i data-icon="pointer"></i>移动</button>
+        <button id="pan" aria-pressed="false" title="移动取景框"><i data-icon="crop"></i>取景</button>
+        <button id="focusView" title="赏画 F" aria-label="全屏赏画"><i data-icon="focus"></i><span>赏画</span></button>
+      </div>
+    </div>
+    <div id="stage">
+      <div id="paper"><div id="art"></div><div id="outline" hidden></div><div id="guide" hidden aria-hidden="true"></div></div>
+      <div id="empty" hidden>选择一张照片、SVG 或画稿开始</div>
+      <div id="original" hidden>原作 · 点击画布返回</div>
+    </div>
+    <div class="readout"><span id="help">拖入照片或点击画中对象</span><span id="dimensions"></span></div>
+    <div class="film">
+      <div id="versions" role="group" aria-label="已保留版本"></div>
+      <div class="controls"><button id="sideBySide" aria-haspopup="dialog" title="并排比较，盲选喜欢的画稿"><i data-icon="compare"></i>选稿</button><button id="keep" class="secondary"><i data-icon="plus"></i>留一版</button></div>
+    </div>
+  </section>
+  <aside>
+    <div class="panelNav" role="group" aria-label="画室面板">
+      <button id="easy" aria-pressed="true"><i data-icon="art"></i>画面</button>
+      <button id="composeTab" aria-pressed="false"><i data-icon="compose"></i>构图</button>
+      <button id="matterTab" aria-haspopup="dialog">材质</button>
+      <button id="mediaTab" aria-pressed="false"><i data-icon="brush"></i>画风</button>
+      <button id="pieces" aria-pressed="false"><i data-icon="stack"></i>物件</button>
+      <button id="detailEdit" aria-pressed="false"><i data-icon="tune"></i>细调</button>
+    </div>
+    <section id="composePanel" hidden>
+      <h2>摆放关系<button class="text" id="comparePlans" aria-haspopup="dialog"><i data-icon="compare"></i>对比构图</button></h2>
+      <div id="planStrip" role="group" aria-label="应用一种构图"></div>
+      <small id="planHint"></small>
+      <div id="poseEditor">
+        <div class="row"><label for="poseObject">调整物件</label><label class="toggle"><input type="checkbox" id="guideOn"><span></span>构图线</label></div>
+        <select id="poseObject"></select>
+        <div id="poseTools">
+        <div class="row poseLine"><span id="pivotReadout"></span><button class="text" id="resetPose">还原姿态</button></div>
+        <label class="slider">大小<input id="poseScale" type="range" min="10" max="300" value="100"><output id="poseSize"></output></label>
+        <label class="slider">角度<input id="poseAngle" type="range" min="-180" max="180" value="0"><output id="poseDeg"></output></label>
+        <div class="row">
+          <button id="poseFlip" aria-pressed="false"><i data-icon="mirror"></i>左右翻转</button>
+          <label class="toggle"><input id="distort" type="checkbox"><span></span>允许变形</label>
+        </div>
+        <div id="distortControls" hidden>
+          <button id="warpLink" class="text">局部旋扭、鼓起与内收</button>
+          <label class="slider">宽度<input id="poseWidth" type="range" min="55" max="160" value="100"><output id="widthReadout"></output></label>
+          <label class="slider">斜切<input id="poseLean" type="range" min="-32" max="32" value="0"><output id="leanReadout"></output></label>
+        </div>
+        <small id="poseHint"></small>
+        <small id="poseEffect" hidden></small>
+        <div id="shapeReview">
+          <div class="row"><small id="sizePreview" title="把整幅画的长边缩至 320 像素，估算物件完整外框的长边。"></small><label class="toggle"><input type="checkbox" id="asHero"><span></span>按主角检查</label></div>
+          <div id="poseAlert" hidden>
+            <div id="poseAdvice" role="status"></div>
+            <button id="restoreSize">恢复原大小</button><button id="suitSize">试合适大小</button>
+            <button id="restoreRatio">消除拉伸</button><button id="restoreWarp">去掉扭曲</button>
+            <button id="editSource">查看上级</button>
+          </div>
+        </div>
+        <div class="row compareLine"><label id="pairLabel" for="posePeer">参照物件</label><button id="editFollow" class="text">设置跟随</button></div>
+        <div id="pairRow">
+          <select id="posePeer"></select>
+          <div id="pairStats" class="placeStats" aria-live="polite">
+            <div>相对位置<output id="pairDir"></output></div>
+            <div>高度比<output id="pairSize"></output></div>
+            <div><span id="pairKind">间距</span><output id="pairGap"></output></div>
+          </div>
+          <div id="pairNote"></div>
+          <div id="pairTools" class="stackTools"><button id="nearer">靠近</button><button id="farther">拉开</button><button id="baseline">齐底边</button></div>
+        </div>
+        <small id="poseWarning" role="status"></small>
+        <details><summary>如何看这些数字</summary>
+          <p>缩略时把画幅长边设为 320 像素，估算完整物件的长边。画面可指定一个主角，宽高都不到对应画边的 14% 时会提醒。明显放大并越界、缩小后很难看清，也会提示。特写或远景可以保留。</p>
+          <p>高度比按两个图层各自的完整外框高度计算。间距按画内两层轮廓的最近距离估算，单位为画幅宽度的百分比。重叠时改为显示后层有多少面积与前层相交。仅比较所选两层，透明度不足一半的像素不计。</p>
+          <p>角度在画面平面内旋转。滑杆显示本层的调整量，合计值包含上级带来的变化。两个主方向的缩放比达到 1.28 倍时提示拉伸。关闭「允许变形」恢复本层宽度和斜切。旋扭、鼓起和融化分别在「材质」中控制。构图线、定位点和连线不会导出。</p>
+        </details>
+        </div>
+      </div>
+    </section>
+    <section id="mediumPanel" hidden>
+      <h2><span id="mediumTitle">画风</span><button id="compareMedia" class="text" aria-haspopup="dialog"><i data-icon="compare"></i>四幅同看</button></h2>
+      <div id="mediaChoices" role="group" aria-label="切换画风"></div>
+      <p id="mediumNote" aria-live="polite"></p>
+      <small id="mediumSource"></small>
+    </section>
+    <section id="spacePanel" hidden>
+      <h2><span id="pieceName">物件</span><button class="text" id="recenter">移回画内</button></h2>
+      <div class="placeStats">
+        <div>中心位置<output id="centers">—</output></div>
+        <div>画内<output id="inside">—</output></div>
+        <div>被挡<output id="covered">—</output></div>
+      </div>
+      <div id="spaceNote" aria-live="polite"></div>
+      <div class="stackTools"><button id="forward">前移一层</button><button id="backward">后移一层</button></div>
+      <label for="leader">移动时跟随</label>
+      <select id="leader"></select>
+      <div id="motionRow" hidden><label for="motion">跟随方式</label><select id="motion"><option value="move">仅平移</option><option value="attach">贴合 · 一起缩放转动</option><option value="floor">贴地 · 缩放不转动</option></select></div>
+      <p id="tieHint"></p>
+      <div class="stackTitle"><h3>从前到后</h3><button class="text" id="saveMap" disabled>导出位置表</button></div>
+      <div id="objectsList" role="group" aria-label="画面中的物件"></div>
+      <details><summary>位置和遮挡怎么算</summary>
+        <p>中心按物件轮廓的外框计算，左上是原点，横、纵位置各占画幅的百分比。画内指裁切后留下的比例，被挡只统计画内部分。按透明度采样估算，忽略标明的装饰纹理。半透明、描边和滤镜会影响读数。接触只检查预设点是否还落在支撑层上。</p>
+        <p>「贴合」随主物件缩放、转动、翻转和变形。「贴地」保持自身方向，跟着大小和宽度变化。「仅平移」只跟着移动。改方式从下一次调整起生效。位置表含可见文字与坐标。请用「保存画稿」保留调整。移开拆图物件可能露出原底图的缺口。</p>
+      </details>
+    </section>
+    <section id="letterPanel" hidden>
+      <h2>画面文字 <button id="finishText" class="text">完成</button></h2>
+      <div id="writing" hidden><input id="caption" maxlength="180" type="text" placeholder="写一句话" aria-label="画面文字"><button id="removeText">移除</button></div>
+      <div id="fonts" hidden><button data-font="serif">宋体</button><button data-font="kai">楷体</button><button data-font="sans">黑体</button></div>
+      <div id="typeset" hidden>
+        <h3>试排预览 <small id="fitNote"></small></h3>
+        <div id="positions" role="group" aria-label="选择文字位置">
+          <button data-placement="0"><canvas width="192" height="124"></canvas><span>上方</span></button>
+          <button data-placement="1"><canvas width="192" height="124"></canvas><span>中间</span></button>
+          <button data-placement="2"><canvas width="192" height="124"></canvas><span>下方</span></button>
+        </div>
+        <div class="reading"><output id="legibility" aria-live="polite"></output><button id="inkSwap" class="text" hidden></button></div>
+        <details id="explain"><summary>查看排字依据</summary><p id="readingDetail"></p><p>小图会放大文字所在的区域。按字形取样，统计与背景亮度对比低于 3∶1 的比例，透明处不计。文字被裁切、互相重叠、样本不足或低对比达到 10% 时不推荐。画册还会避开标记的主体，普通照片不识别主体。对比接近时优先背景平静的位置。请在导出尺寸下确认实际效果。</p></details>
+      </div>
+      <div id="wordInk"></div>
+    </section>
+    <section id="formatPanel">
+      <h2>画幅 <span id="aspect"></span></h2>
+      <div id="frames">
+        <button data-frame="source"><i></i>原图</button>
+        <button data-frame="avatar"><i></i>头像</button>
+        <button data-frame="card"><i></i>卡片</button>
+        <button data-frame="cover"><i></i>封面</button>
+      </div>
+      <div class="addTools">
+        <button id="addText"><i data-icon="type"></i>写一句</button>
+        <button id="addSticker"><i data-icon="image"></i>贴图</button>
+      </div>
+      <label class="slider">取景<input id="zoom" type="range" min="100" max="400" value="100"><output id="zoomVal"></output></label>
+      <div class="row"><button id="svgOut" class="text">下载 SVG</button><label class="res">PNG <select id="res" aria-label="PNG 导出倍率"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label></div>
+    </section>
+    <section id="atmosphere">
+      <h2>光与色 <span id="lightName"></span></h2>
+      <div id="looks"></div>
+      <label id="strength" class="slider" hidden>浓度<input type="range" min="0" max="100" id="intensity"><output id="percent"></output></label>
+    </section>
+    <section id="season" hidden>
+      <h2>雪景 <label class="toggle"><input type="checkbox" id="tracks"><span></span>脚印</label></h2>
+      <div id="snowKinds" role="group" aria-label="雪量">
+        <button data-snow="off">雪停</button><button data-snow="soft">小雪</button><button data-snow="heavy">纷飞</button>
+      </div>
+      <div id="yarn"><h3>围巾 <span id="woolName"></span></h3><div id="wools"></div></div>
+    </section>
+    <section id="scenery" hidden>
+      <h2>换个地方 <button id="addBackdrop" class="text">＋ 用我的照片</button></h2>
+      <div id="places"></div>
+    </section>
+    <section id="objects">
+      <h2><label for="target">选中对象</label></h2>
+      <input id="attachment" type="file" hidden accept=".png,.jpg,.jpeg,.webp">
+      <select id="target" aria-label="当前调整的对象"></select>
+      <button id="removeSticker" class="text" hidden>移除贴图</button>
+      <div id="paint">
+        <h3><span id="paintLabel">颜色</span><span id="tone"></span></h3>
+        <div id="colors"><label id="custom" title="自选颜色"><input id="color" type="color" aria-label="自选颜色"></label></div>
+      </div>
+      <div id="pose">
+        <label class="slider">大小<input id="scale" type="range" min="10" max="300" value="100"><output id="size"></output></label>
+        <label class="slider">旋转<input id="rotate" type="range" min="-180" max="180" value="0"><output id="degree"></output></label>
+        <div class="row"><small id="position"></small><button id="reset" class="text">还原此项</button></div>
+      </div>
+    </section>
+    <section class="more">
+      <button id="browse" class="text"><i data-icon="book"></i>切换作品</button>
+      <button id="project" class="text" hidden>回到当前工程</button>
+      <a id="advanced" href="./" target="_blank" rel="noopener" hidden>分层编辑器 ↗</a>
+      <button id="apply" hidden>写回选中改动</button>
+      <button id="previous" class="text" hidden>恢复工程上一版</button>
+      <small id="scope"></small>
+    </section>
+  </aside>
+</main>
+<dialog id="library" class="showcase">
+  <div class="row"><h2>我的画册</h2><button class="dismiss" aria-label="关闭画册"><i data-icon="close"></i></button></div>
+  <div id="books">
+    <button id="winter" data-book="winter"><img alt=""><b>小满的初雪</b><small>水彩 · 雪谷</small></button>
+    <button id="terrace" data-book="terrace"><img alt=""><b>海风柠檬茶</b><small>试构图 · 换画风 · 12 层</small></button>
+    <button id="starBook" data-book="star"><img alt=""><b>融化的星星</b><small>换材质 · 试融化</small></button>
+    <button id="cutout" data-book="print"><img alt=""><b>雪地里的来客</b><small>剪纸 · 松林</small></button>
+    <button id="starter" data-book="sample"><img alt=""><b>小满的旅行</b><small>矢量 · 三地风景</small></button>
+  </div>
+  <button id="openOther"><i data-icon="folder"></i>打开自己的画稿或照片</button>
+</dialog>
+<dialog id="matterDesk" class="showcase" aria-labelledby="matterTitle">
+  <div class="row">
+    <h2 id="matterTitle">材质与形变</h2>
+    <button class="dismiss" aria-label="退出材质预览"><i data-icon="close"></i></button>
+  </div>
+  <div class="matterGrid">
+    <section class="matterView" aria-label="材质试画">
+      <div class="matterPaper"><img id="matterImg" alt="当前物件在画面中的效果"></div>
+      <div class="row"><span id="matterSummary" role="status"></span><button id="matterCompare" class="text" aria-pressed="false">看原层</button></div>
+    </section>
+    <section class="matterTools">
+      <label for="matterObject">物件</label>
+      <select id="matterObject"></select>
+      <div id="matterChoices" role="group" aria-label="材质">
+        <button data-surface="original"><i></i>原画</button>
+        <button data-surface="silver"><i></i>镜面银</button>
+        <button data-surface="ice"><i></i>透冰</button>
+        <button data-surface="gold"><i></i>鎏金</button>
+      </div>
+      <label class="slider textureLine">保留纹理<input id="textureMix" type="range" min="0" max="100" value="0"><output id="textureVal"></output></label>
+      <div id="flowTools">
+        <div class="row"><label for="melt">融化程度</label><button id="playMatter" class="text" aria-pressed="false">▷ 试看融化</button></div>
+        <div class="slider"><input id="melt" type="range" min="0" max="100" value="0"><output id="meltVal" for="melt"></output></div>
+        <div class="flowSteps"><button data-melt="0">固态</button><button data-melt="24">初融</button><button data-melt="42">垂落</button><button data-melt="95">汇成一滩</button></div>
+      </div>
+      <div class="row sculptHead"><b>局部形变</b><button class="text" id="clearWarp">恢复形状</button></div>
+      <label class="slider">旋扭<input id="twist" type="range" min="-120" max="120" value="0"><output id="twistVal"></output></label>
+      <label class="slider">鼓起<input id="bulge" type="range" min="-80" max="80" value="0"><output id="bulgeVal"></output></label>
+      <small id="matterTip"></small>
+      <div class="row matterConfirm"><button id="removeMatter" class="text">还原这一层</button><button id="useMatter" class="primary">应用到画面</button></div>
+    </section>
+  </div>
+</dialog>
+<dialog id="planProof" class="showcase" aria-labelledby="planTitle">
+  <div class="row"><h2 id="planTitle">同一幅画，换个摆法</h2><button class="dismiss" aria-label="退出构图对比"><i data-icon="close"></i></button></div>
+  <div id="planSheet"></div>
+  <small>点图选用，支持撤销。保留当前画风、光色和取景。</small>
+</dialog>
+<dialog id="mediaProof" class="showcase" aria-labelledby="mediaProofTitle">
+  <div class="row">
+    <h2 id="mediaProofTitle">同图看画风</h2>
+    <div class="controls">
+      <button id="monoProof" aria-pressed="false">去色看明暗</button>
+      <button id="detailProof" aria-pressed="false">看局部</button>
+      <button class="dismiss" aria-label="退出画风对比"><i data-icon="close"></i></button>
+    </div>
+  </div>
+  <div id="mediaSheet"></div>
+  <small id="mediumHelp">点击选用画风。去色和放大仅用于对照。</small>
+  <small id="mediumLegend">缩至长边 320 像素，统计暗像素占比和相邻像素明暗突变的比例。仅用于比较画法。</small>
+</dialog>
+<dialog id="proof" class="showcase" aria-labelledby="proofTitle">
+  <div class="row" style="flex-wrap:wrap"><h2 id="proofTitle">并排选稿</h2><span class="controls"><button id="reviewChanges" aria-haspopup="dialog">看变化</button><button id="blind" aria-pressed="false"><i data-icon="shuffle"></i>盲选</button><button class="dismiss" aria-label="退出对比"><i data-icon="close"></i></button></span></div>
+  <div id="proofs">
+    <figure><select id="leftVersion" aria-label="左侧画稿"></select><img alt="左侧画稿"><figcaption>A</figcaption><button class="take text" data-take="0">用这版继续画</button></figure>
+    <figure><select id="rightVersion" aria-label="右侧画稿"></select><img alt="右侧画稿"><figcaption>B</figcaption><button class="take text" data-take="1">用这版继续画</button></figure>
+  </div>
+  <div class="decision">
+    <h3 id="decisionTitle">更想留下哪一版？</h3>
+    <div id="decisions" role="group" aria-labelledby="decisionTitle">
+      <button data-pick="a">更喜欢 A</button><button data-pick="both">都喜欢</button><button data-pick="none">都不选</button><button data-pick="b">更喜欢 B</button>
+    </div>
+    <output id="pickStatus" aria-live="polite"></output>
+    <details id="pickHistory">
+      <summary>本机选稿记录 <span id="pickCount"></span></summary>
+      <p id="pickSummary"></p>
+      <ol id="recentPicks"></ol>
+      <footer><small>只在这个浏览器保留本作最近 50 次选择，不写进画稿。</small><button id="undoPick" class="text">撤回上次</button><button id="clearPicks" class="text">清空记录</button></footer>
+    </details>
+  </div>
+</dialog>
+<dialog id="lightbox" aria-label="赏画"><img alt="画稿预览"><button class="dismiss" aria-label="退出赏画"><i data-icon="close"></i></button></dialog>
+<dialog id="check">
+  <form method="dialog"><h2 id="checkTitle"></h2><p id="detail"></p><div class="controls"><button value="cancel">取消</button><button value="ok" class="primary">确认</button></div></form>
+</dialog>
+<div id="info" role="status" hidden></div>
+<script src="daily-art.js"></script>
+<script src="daily-coast.js"></script>
+<script src="daily-media.js"></script>
+<script src="daily-layout.js"></script>
+<script src="daily-space.js"></script>
+<script src="daily-compose.js"></script>
+<script src="daily-matter.js"></script>
+<script src="daily-review-core.js"></script>
+<script src="daily-review.js"></script>
+<script src="daily.js"></script>
+</body>
+</html>

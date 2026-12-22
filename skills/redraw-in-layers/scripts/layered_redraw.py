@@ -20,6 +20,7 @@ import re
 import secrets
 import sys
 import tempfile
+import threading
 import webbrowser
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -36,6 +37,7 @@ import raster_project as RASTER  # noqa: E402  (local sibling module)
 import project_features as FEATURES  # noqa: E402  (local sibling module)
 import design_proofs as PROOFS  # noqa: E402  (local sibling module)
 import reference_intelligence as REFERENCES  # noqa: E402  (local sibling module)
+import daily_edits as DAILY  # noqa: E402
 
 
 SVG_NS = "http://www.w3.org/2000/svg"
@@ -253,6 +255,12 @@ def build_manifest_from_root(
                 "opacity": layer_opacity(layer),
                 "blend_mode": layer.get("data-blend-mode", "normal"),
                 "depends_on": [item for item in raw_depends.split() if item],
+                **({"follow": layer.get("data-follow")} if "data-follow" in layer.attrib else {}),
+                **({"follow_mode": layer.get("data-follow-mode")} if "data-follow-mode" in layer.attrib else {}),
+                **({"pivot": layer.get("data-pivot")} if "data-pivot" in layer.attrib else {}),
+                **({"support": layer.get("data-support"), "contact": layer.get("data-contact")}
+                   if "data-support" in layer.attrib else {}),
+                **({"decoration": layer.get("data-decoration") == "true"} if "data-decoration" in layer.attrib else {}),
                 "bbox_hint": parse_bbox(layer.get("data-bbox")),
             }
         )
@@ -397,6 +405,28 @@ def validate_tree(root: ET.Element, config: dict[str, Any]) -> dict[str, list[st
             )
         if layer_id in depends_on:
             errors.append(f"Layer {layer_id} cannot depend on itself.")
+        if "data-follow" in layer.attrib and layer.get("data-follow") not in depends_on:
+            errors.append(f"Layer {layer_id} data-follow must name one of its data-depends-on layers.")
+        if "data-follow-mode" in layer.attrib and (
+            not layer.get("data-follow") or layer.get("data-follow-mode") not in {"move", "attach", "floor"}
+        ):
+            errors.append(f"Layer {layer_id} data-follow-mode requires data-follow and move, attach or floor.")
+        if "data-pivot" in layer.attrib:
+            try:
+                pivot = [float(n) for n in layer.get("data-pivot", "").split()]
+            except ValueError:
+                pivot = []
+            if len(pivot) != 2 or not all(-1e7 <= n <= 1e7 for n in pivot):
+                errors.append(f"Layer {layer_id} data-pivot must be a finite x y pair.")
+        if "data-support" in layer.attrib or "data-contact" in layer.attrib:
+            try:
+                point = [float(v) for v in layer.get("data-contact", "").split()]
+            except ValueError:
+                point = []
+            if layer.get("data-support") not in depends_on or len(point) != 2 or not all(-1e7 <= n <= 1e7 for n in point):
+                errors.append(f"Layer {layer_id} requires a data-support dependency and a finite data-contact point.")
+        if layer.get("data-decoration", "false") not in {"true", "false"}:
+            errors.append(f"Layer {layer_id} data-decoration must be true or false.")
         bbox_raw = layer.get("data-bbox")
         if bbox_raw and parse_bbox(bbox_raw) is None:
             warnings.append(f"Layer {layer_id} has an invalid data-bbox hint.")
@@ -574,19 +604,109 @@ def parse_safe_fragment(fragment: str, target_id: str, output_mode: str) -> ET.E
     except ET.ParseError as exc:
         raise LayeredRedrawError(f"Replacement SVG is invalid: {exc}") from exc
     normalize_svg_namespace(element)
+    if element.get("id", target_id) != target_id:
+        raise LayeredRedrawError("A replacement cannot change the target ID")
     element.set("id", target_id)
     for item in element.iter():
         name = local_name(item.tag)
-        if name in UNSAFE_TAGS:
+        if name in UNSAFE_TAGS or name in {"style", "animate", "animateMotion", "animateTransform", "set"}:
             raise LayeredRedrawError(f"Unsafe replacement element: {name}")
         if name == "image" and output_mode == "vector-strict":
             raise LayeredRedrawError("vector-strict patches cannot add image elements")
-        if is_layer(item) and item is not element:
+        if is_layer(item):
             raise LayeredRedrawError("A localized replacement cannot add nested semantic layers")
         for attr_name, value in item.attrib.items():
             if local_name(attr_name) != "id":
                 validate_attribute(attr_name, value)
     return element
+
+
+def _patch_ids(value: Any, field: str) -> set[str]:
+    if not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value):
+        raise LayeredRedrawError(f"{field} must be an array of non-empty IDs")
+    return set(value)
+
+
+def _vector_selection(
+    patch: dict[str, Any],
+    revision: str,
+    expected: set[str],
+    valid_layers: set[str],
+    by_id: dict[str, ET.Element],
+    parents: dict[ET.Element, ET.Element],
+) -> tuple[set[str] | None, set[str], list[str]]:
+    """Resolve permissions against the original document, never against a replacement subtree."""
+    source = patch.get("source", {})
+    if not isinstance(source, dict):
+        raise LayeredRedrawError("source must be an object")
+    revisions = [part["base_revision"] for part in (patch, source) if "base_revision" in part]
+    if any(value != revision for value in revisions):
+        raise LayeredRedrawError(f"Patch base_revision does not match current {revision}")
+    context = patch.get("ui_context", {})
+    if not isinstance(context, dict):
+        raise LayeredRedrawError("ui_context must be an object")
+    locked = _patch_ids(context.get("locked_layers", []), "ui_context.locked_layers")
+    if "selection" not in patch:
+        return None, locked, []  # Legacy plans grant whole-layer access via expected_changed_layers.
+    if not revisions:
+        raise LayeredRedrawError("A selection needs the base_revision it was made against")
+    selection = patch["selection"]
+    if not isinstance(selection, dict):
+        raise LayeredRedrawError("selection must be an object")
+    mode = selection.get("mode", "layer")
+    if mode not in ("layer", "bbox", "lasso", "brush", "semantic-text"):
+        raise LayeredRedrawError("Unknown vector selection mode")
+    layer_ids = _patch_ids(selection.get("layer_ids", []), "selection.layer_ids")
+    if "layer_ids" in selection and not expected <= layer_ids <= valid_layers:
+        raise LayeredRedrawError("selection.layer_ids must be known and cover expected_changed_layers")
+    object_ids = _patch_ids(selection.get("object_ids", []), "selection.object_ids")
+    spatial = mode in ("bbox", "lasso", "brush") or any(
+        selection.get(key) is not None for key in ("bbox", "bbox_normalized", "mask")
+    )
+    if not object_ids:
+        if mode != "layer" or spatial or not layer_ids:
+            raise LayeredRedrawError("Resolve this selection to explicit SVG object_ids before editing")
+        return None, locked, []
+    for object_id in object_ids:
+        item = by_id.get(object_id)
+        if item is None or owning_layer_id(item, parents) not in (layer_ids or expected):
+            raise LayeredRedrawError(f"Unknown SVG object or outside selected layers: {object_id}")
+    warnings = []
+    if spatial:
+        warnings.append("SVG selections restrict object IDs, not rendered pixels. Boxes and masks are selection hints.")
+    return object_ids, locked, warnings
+
+
+def _check_vector_target(
+    target: ET.Element,
+    parents: dict[ET.Element, ET.Element],
+    selected: set[str] | None,
+    locked: set[str],
+    action: str,
+) -> None:
+    target_id = target.get("id")
+    if selected is not None and target_id not in selected:
+        raise LayeredRedrawError(f"Target {target_id} is outside selection.object_ids")
+    # A parent transform affects its descendants. Conversely a lock on a group
+    # must still hold when an operation names a child directly.
+    node = parents.get(target)
+    while node is not None:
+        if node.get("id") in locked or node.get("data-locked") == "true":
+            raise LayeredRedrawError(f"Target {target_id} has a locked ancestor")
+        node = parents.get(node)
+    destructive = action in ("replace-element", "remove-element")
+    for item in target.iter():
+        if item.get("id") in locked or item.get("data-locked") == "true":
+            raise LayeredRedrawError(f"Target {target_id} is locked or contains a locked object")
+        if selected is not None and destructive and item.get("id") not in selected:
+            raise LayeredRedrawError(f"Cannot replace or remove unselected descendants of {target_id}")
+
+
+def _check_patch_attribute(name: str) -> None:
+    if not re.fullmatch(r"(?:\{[^{}]+\})?[A-Za-z_][\w.-]*", name):
+        raise LayeredRedrawError("Invalid SVG attribute name")
+    if local_name(name).lower() in {"id", "data-locked", "data-layer", "groupmode", "xmlns"}:
+        raise LayeredRedrawError(f"Cannot change SVG identity or lock attributes: {name}")
 
 
 def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool = False) -> dict[str, Any]:
@@ -596,28 +716,31 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
     patch_file = Path(patch_path).expanduser().resolve()
     patch = read_json(patch_file, required=True)
     original_payload = svg_path.read_bytes()
-    root = parse_svg(svg_path)
-    before = build_manifest(svg_path, config)
-    if patch.get("base_revision") and patch["base_revision"] != before["revision"]:
-        raise LayeredRedrawError(
-            f"Patch base_revision {patch['base_revision']} does not match current {before['revision']}"
-        )
-    expected_raw = patch.get("expected_changed_layers")
-    if not isinstance(expected_raw, list) or not expected_raw or not all(
-        isinstance(value, str) for value in expected_raw
-    ):
+    try:
+        root = ET.fromstring(original_payload)
+    except ET.ParseError as exc:
+        raise LayeredRedrawError(f"Unable to parse SVG {svg_path}: {exc}") from exc
+    if local_name(root.tag) != "svg":
+        raise LayeredRedrawError(f"Root element is not <svg>: {svg_path}")
+    config["_design_plan_sha256"] = FEATURES.design_plan_sha256(svg_path.parent, config)
+    if config.get("design_plan"):
+        plan = FEATURES.load_design_plan(project_dir)
+        config["_allowed_text_layers"] = plan["text_policy"].get("allowed_layers", []) if plan["artwork_text"] else []
+    before = build_manifest_from_root(root, payload=original_payload, config=config)
+    expected = _patch_ids(patch.get("expected_changed_layers"), "expected_changed_layers")
+    if not expected:
         raise LayeredRedrawError("expected_changed_layers must be a non-empty array of layer IDs")
-    expected = set(expected_raw)
-    preserve_raw = patch.get("preserve_layers", [])
-    if not isinstance(preserve_raw, list) or not all(isinstance(value, str) for value in preserve_raw):
-        raise LayeredRedrawError("preserve_layers must be an array of layer IDs")
-    preserve = set(preserve_raw)
+    preserve = _patch_ids(patch.get("preserve_layers", []), "preserve_layers")
     if expected & preserve:
         raise LayeredRedrawError("A layer cannot be both expected to change and preserved")
     valid_layers = {layer.get("id") for layer in top_layers(root)}
     unknown = sorted(expected - valid_layers)
     if unknown:
         raise LayeredRedrawError("Unknown expected layer IDs: " + ", ".join(unknown))
+    by_id, parents = index_elements(root)
+    selected, locked, scope_warnings = _vector_selection(
+        patch, before["revision"], expected, valid_layers, by_id, parents
+    )
     operations = patch.get("operations")
     if not isinstance(operations, list) or not operations:
         raise LayeredRedrawError("operations must be a non-empty array")
@@ -629,7 +752,6 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
         action = operation.get("action")
         if not isinstance(target_id, str) or not isinstance(action, str):
             raise LayeredRedrawError("Every operation requires target_id and action strings")
-        by_id, parents = index_elements(root)
         target = by_id.get(target_id)
         if target is None:
             raise LayeredRedrawError(f"Patch target not found: {target_id}")
@@ -638,6 +760,7 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
             raise LayeredRedrawError(
                 f"Target {target_id} belongs to {layer_id}; it is outside expected_changed_layers"
             )
+        _check_vector_target(target, parents, selected, locked, action)
         if action == "set-attributes":
             attributes = operation.get("attributes")
             if not isinstance(attributes, dict) or not all(
@@ -647,6 +770,7 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
                 raise LayeredRedrawError("set-attributes requires a scalar attributes object")
             for name, raw_value in attributes.items():
                 value = str(raw_value)
+                _check_patch_attribute(name)
                 validate_attribute(name, value)
                 target.set(name, value)
         elif action == "remove-attributes":
@@ -654,8 +778,7 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
             if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
                 raise LayeredRedrawError("remove-attributes requires an attributes array")
             for name in names:
-                if local_name(name).lower() == "id":
-                    raise LayeredRedrawError("Stable IDs cannot be removed")
+                _check_patch_attribute(name)
                 target.attrib.pop(name, None)
         elif action == "set-text":
             if local_name(target.tag) not in {"text", "tspan", "title", "desc"}:
@@ -676,24 +799,29 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
             replacement = parse_safe_fragment(
                 fragment, target_id, str(config.get("output_mode", "vector-strict"))
             )
+            replacement.tail = target.tail
             position = list(parent).index(target)
             parent.remove(target)
             parent.insert(position, replacement)
+            by_id, parents = index_elements(root)
         elif action == "remove-element":
             if is_layer(target):
                 raise LayeredRedrawError("Top-level layer wrappers cannot be removed")
             parent = parents.get(target)
             if parent is None:
                 raise LayeredRedrawError("Cannot remove the root SVG element")
+            if target.tail and target.tail.strip():
+                raise LayeredRedrawError("Cannot remove an inline element followed by unselected text")
             parent.remove(target)
+            by_id, parents = index_elements(root)
         else:
             raise LayeredRedrawError(f"Unsupported patch action: {action}")
 
     result_validation = validate_tree(root, config)
     if result_validation["errors"]:
         raise LayeredRedrawError("Patched SVG violates the project contract: " + "; ".join(result_validation["errors"]))
-    after_payload = ET.tostring(root, encoding="utf-8")
-    after_preview = build_manifest_from_root(root, payload=after_payload, config=config)
+    serialized_payload = serialize_svg(root, pretty=False)
+    after_preview = build_manifest_from_root(root, payload=serialized_payload, config=config)
     before_hashes = {item["id"]: item["sha256"] for item in before["layers"]}
     after_hashes = {item["id"]: item["sha256"] for item in after_preview["layers"]}
     changed = sorted(
@@ -714,23 +842,12 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
         "preview_revision": after_preview["revision"],
         "changed_layers": changed,
         "untouched_layers": sorted(valid_layers - set(changed)),
-        "warnings": result_validation["warnings"],
+        "warnings": result_validation["warnings"] + scope_warnings,
     }
-    if dry_run:
-        return result
-
-    FEATURES.create_snapshot(
-        project_dir,
-        before,
-        reason=str(patch.get("instruction") or "Before scoped vector patch"),
-        changed_layers=changed,
-    )
-
     # Serialize without pretty-printing so whitespace in untouched semantic
     # layers remains byte-for-byte stable. Reparse the exact payload before
     # replacing the project file: serializer side effects must not escape the
     # patch scope either.
-    serialized_payload = serialize_svg(root, pretty=False)
     try:
         serialized_root = ET.fromstring(serialized_payload)
     except ET.ParseError as exc:  # pragma: no cover - defensive guard
@@ -752,12 +869,25 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
             + (f": {detail}" if detail else "")
         )
 
+    if dry_run:
+        return result
+    if project_manifest(raw_target)[1]["revision"] != before["revision"]:
+        raise LayeredRedrawError("Project changed while preparing the patch. Refresh the selection.")
+    FEATURES.create_snapshot(
+        project_dir,
+        before,
+        reason=str(patch.get("instruction") or "Before scoped vector patch"),
+        changed_layers=changed,
+    )
+
     with tempfile.NamedTemporaryFile(
         mode="wb", suffix=".svg", prefix="layered-redraw-", dir=svg_path.parent, delete=False
     ) as temp_file:
         temp_path = Path(temp_file.name)
     try:
         temp_path.write_bytes(serialized_payload)
+        if svg_path.read_bytes() != original_payload:
+            raise LayeredRedrawError("The SVG changed during the edit. Refresh the selection.")
         os.replace(temp_path, svg_path)
     finally:
         if temp_path.exists():
@@ -1056,6 +1186,7 @@ def history_diff(raw_target: str | Path, snapshot_id: str) -> dict[str, Any]:
 
 def undo_to_snapshot(raw_target: str | Path, snapshot_id: str) -> dict[str, Any]:
     project_dir, current = project_manifest(raw_target)
+    FEATURES._snapshot_entry(project_dir, snapshot_id)
     FEATURES.create_snapshot(
         project_dir,
         current,
@@ -1089,6 +1220,7 @@ def serve_editor(
     host: str,
     port: int,
     open_browser: bool,
+    daily: bool = False,
     _ready_callback: Any | None = None,
 ) -> None:
     normalized_host = host.strip().lower().rstrip(".")
@@ -1098,6 +1230,7 @@ def serve_editor(
             "Use a production service with authentication for remote access."
         )
     mode = target_output_mode(raw_target)
+    daily_writable = False
     raster_layer_paths: dict[str, Path] = {}
     if mode == "raster-layered":
         project_dir, config, _, _ = RASTER.resolve_project(raw_target)
@@ -1120,6 +1253,10 @@ def serve_editor(
     else:
         svg_path, project_dir, config = resolve_project(raw_target)
         source_name = svg_path.name
+        daily_writable = (
+            mode == "vector-strict" and (project_dir / "project.json").is_file()
+            and (project_dir / str(config.get("canonical_svg", "artwork.svg"))).resolve() == svg_path
+        )
 
         def artwork_payload() -> bytes:
             return svg_path.read_bytes()
@@ -1128,7 +1265,7 @@ def serve_editor(
             return build_manifest(svg_path, current_config())
 
         def current_config() -> dict[str, Any]:
-            return resolve_project(project_dir)[2]
+            return resolve_project(raw_target)[2]
 
         def current_canvas() -> tuple[int, int]:
             root = parse_svg(svg_path)
@@ -1145,6 +1282,9 @@ def serve_editor(
         return manifest
 
     session_token = secrets.token_urlsafe(32)
+    # A browser may have both editors open. Check the revision and commit
+    # within the same critical section as all other writes in this server.
+    write_lock = threading.RLock()
     allowed_hosts: set[str] = set()
     allowed_origins: set[str] = set()
 
@@ -1165,6 +1305,8 @@ def serve_editor(
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            if content_type.startswith("image/svg+xml"):
+                self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:")
             self.end_headers()
             self.wfile.write(payload)
 
@@ -1242,6 +1384,30 @@ def serve_editor(
                 return
             if path == "/api/artwork":
                 self._send_bytes(artwork_payload(), "image/svg+xml; charset=utf-8")
+                return
+            if path in {"/api/daily/sample", "/api/daily/terrace"}:
+                slug = "sea-breeze" if path == "/api/daily/terrace" else "travel-cat"
+                sample = plugin_root_from_script() / "examples" / slug / "artwork.svg"
+                if not sample.is_file():
+                    self.send_error(404, "Sample not installed")
+                    return
+                self._send_bytes(sample.read_bytes(), "image/svg+xml; charset=utf-8")
+                return
+            if path == "/api/daily":
+                with write_lock:
+                    manifest = current_manifest()
+                    svg = artwork_payload()
+                    if mode == "raster-layered":
+                        svg = DAILY.embed_layers(svg, RASTER.layer_paths(project_dir))
+                    history = FEATURES.list_history(project_dir)["snapshots"] if daily_writable else []
+                    self._send_json({
+                        "can_write": daily_writable,
+                        "ok": True, "svg": svg.decode("utf-8-sig"), "title": manifest["title"],
+                        "mode": mode, "revision": manifest["revision"],
+                        "pixel_art": bool(current_config().get("pixel_art")),
+                        "previous": next((item["id"] for item in reversed(history)
+                                          if item["revision"] != manifest["revision"]), None),
+                    })
                 return
             if path == "/api/project":
                 manifest = current_manifest()
@@ -1361,6 +1527,25 @@ def serve_editor(
             try:
                 self._authorize_mutation()
                 body = self._read_json_body()
+                self._mutate(path, body)
+            except EditorRequestError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=exc.status)
+            except (
+                LayeredRedrawError, RASTER.RasterLayeredError, FEATURES.ProjectFeatureError,
+                PROOFS.DesignProofError, REFERENCES.ReferenceIntelligenceError, DAILY.EditError,
+            ) as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+
+        def _mutate(self, path: str, body: dict[str, Any]) -> None:
+            with write_lock:
+                if path == "/api/daily/apply":
+                    if not daily_writable:
+                        raise DAILY.EditError("Only layered vector projects can receive direct edits.")
+                    patch = DAILY.vector_patch(body, parse_svg(svg_path))
+                    with DAILY.patch_file(patch) as file:
+                        result = apply_patch(raw_target, file, dry_run=body.get("dry_run", False))
+                    self._send_json(result)
+                    return
                 if path == "/api/references/add":
                     data_url = body.get("data_url")
                     if not isinstance(data_url, str) or not data_url.startswith("data:image/") or ";base64," not in data_url:
@@ -1565,28 +1750,22 @@ def serve_editor(
                     self._send_json(result)
                     return
                 if path == "/api/undo":
+                    if "base_revision" in body and body["base_revision"] != current_manifest()["revision"]:
+                        raise EditorRequestError("Revision changed. Reload the project first.", status=409)
                     snapshot_id = body.get("snapshot_id")
                     if not isinstance(snapshot_id, str):
                         raise LayeredRedrawError("undo requires snapshot_id")
                     self._send_json(undo_to_snapshot(project_dir, snapshot_id))
                     return
                 self.send_error(404, "Unknown local editor action")
-            except EditorRequestError as exc:
-                self._send_json({"ok": False, "error": str(exc)}, status=exc.status)
-            except (
-                LayeredRedrawError,
-                RASTER.RasterLayeredError,
-                FEATURES.ProjectFeatureError,
-                PROOFS.DesignProofError,
-                REFERENCES.ReferenceIntelligenceError,
-            ) as exc:
-                self._send_json({"ok": False, "error": str(exc)}, status=400)
 
     server = ThreadingHTTPServer((host, port), Handler)
     actual_port = server.server_port
     allowed_hosts.update({f"127.0.0.1:{actual_port}", f"localhost:{actual_port}"})
     allowed_origins.update({f"http://127.0.0.1:{actual_port}", f"http://localhost:{actual_port}"})
     url = f"http://{host}:{actual_port}/"
+    if daily:
+        url += "daily.html"
     print(f"Layered Redraw editor: {url}")
     print(f"Project: {project_dir}")
     print("Security: loopback-only, same-origin JSON mutations, per-run session token")
@@ -1650,6 +1829,7 @@ def build_parser() -> argparse.ArgumentParser:
     patch_parser.add_argument("target")
     patch_parser.add_argument("patch")
     patch_parser.add_argument("--dry-run", action="store_true")
+    patch_parser.add_argument("--request", help="Bind operations to an exported editor selection and revision")
 
     quality_parser = subparsers.add_parser("quality", help="Run artistic-layer quality gates")
     quality_parser.add_argument("target")
@@ -1851,6 +2031,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--host", default="127.0.0.1")
     serve_parser.add_argument("--port", type=int, default=8765)
     serve_parser.add_argument("--open", action="store_true")
+    serve_parser.add_argument("--daily", action="store_true", help="Start on the daily drawing workspace")
     return parser
 
 
@@ -1904,7 +2085,13 @@ def main(argv: list[str] | None = None) -> int:
                 raise LayeredRedrawError("compose is available only for raster-layered projects")
             result = RASTER.compose_project(args.target)
         elif args.command == "apply-patch":
-            result = apply_patch(args.target, args.patch, dry_run=args.dry_run)
+            if args.request:
+                plan = DAILY.bind_request(read_json(Path(args.request), required=True),
+                                          read_json(Path(args.patch), required=True), Path(args.patch))
+                with DAILY.patch_file(plan) as bound:
+                    result = apply_patch(args.target, bound, dry_run=args.dry_run)
+            else:
+                result = apply_patch(args.target, args.patch, dry_run=args.dry_run)
         elif args.command == "quality":
             result = quality_report(args.target)
         elif args.command == "styles":
@@ -2129,7 +2316,7 @@ def main(argv: list[str] | None = None) -> int:
                 raw_request=args.request,
             )
         elif args.command == "serve":
-            serve_editor(args.target, host=args.host, port=args.port, open_browser=args.open)
+            serve_editor(args.target, host=args.host, port=args.port, open_browser=args.open, daily=args.daily)
             return 0
         else:
             raise LayeredRedrawError(f"Unknown command: {args.command}")
@@ -2137,6 +2324,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except (
         LayeredRedrawError,
+        DAILY.EditError,
         RASTER.RasterLayeredError,
         FEATURES.ProjectFeatureError,
         PROOFS.DesignProofError,

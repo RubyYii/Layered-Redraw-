@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>叠绘 · 机位取舍</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5ef;color:#143f3c;font:15px/1.5 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1110px,93%);margin:25px auto 42px}h1,h2,p,figure{margin:0}h1{font:600 clamp(28px,3vw,39px)/1.35 STKaiti,KaiTi,serif}
+p,.hint{color:#516a66}small{font-size:13px}header,.line,.row,figcaption,.ticks,.controls{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header{margin-bottom:20px}header p{margin-top:5px}#best{white-space:nowrap;font-size:16px;border-left:1px solid #c5d5cc;padding-left:28px}
+#best strong{display:block;color:#a74121;line-height:1;font:italic 600 42px Georgia,serif}
+.box{padding:18px 22px;background:#fffefa;border:1px solid #dfe0d4;border-radius:12px}
+.controls{flex-wrap:wrap;font-size:15px}.line{flex:1}
+input{accent-color:#1a6157;cursor:pointer}input[type=range]{width:100%;margin:0 12px;min-width:125px}
+label,button{white-space:nowrap}input[type=checkbox]{vertical-align:middle}
+output{font:bold 23px Georgia,serif;min-width:65px;color:#b34822;text-align:center}
+button{color:#174c49;background:#fffef9;font:inherit;border:1px solid #c8d6ca;padding:6px 12px;border-radius:8px;cursor:pointer}
+#result{color:#214d47;margin-top:8px}.compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:17px auto 24px}
+img{display:block;width:100%;height:auto;box-shadow:0 2px 6px #1734340c}figure{min-width:0}figcaption{padding:0 0 7px;font-size:15px}figcaption b{font:italic 600 30px Georgia,serif}
+figure:nth-child(2) figcaption{color:#ad4421}table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 0;border-bottom:1px solid #dfe1d7;text-align:right}td:first-child{text-align:left;color:#536861}td:last-child{width:32%;font-weight:600}
+#bars{height:104px;display:grid;grid-template-columns:repeat(47,1fr);align-items:end;gap:3px;margin-top:15px}
+#bars button{width:100%;min-width:0;padding:0;border:0;border-radius:4px 4px 0 0;background:#dde3dc}#bars .ok{background:#397c71}#bars .current{background:#d96232}
+#bars button:hover,#bars button:focus-visible{outline:2px solid #a34a24}
+.ticks{font-size:13px;color:#527168}.key{margin-top:10px;font-size:14px}
+#probe{min-height:24px;color:#23514a;margin-top:8px}#chartTitle{font-size:18px}details{margin:15px 0}summary{cursor:pointer}details p{font-size:14px;margin-top:8px}
+@media(min-width:950px){.compare{max-width:min(100%,calc(126vh + 44px))}}
+@media(max-width:800px){.box{padding:14px}.line{min-width:100%}.compare{gap:9px}td{font-size:12px}figcaption{font-size:13px}#best{padding-left:12px}#bars{gap:2px}}
+@media(max-width:620px){main{margin:15px auto}body{font-size:14px}header{align-items:flex-start}header p{font-size:13px}.line{gap:4px}input[type=range]{min-width:60px;margin:0 4px}.controls{font-size:13px}#best{font-size:13px}#best strong{font-size:31px}.compare{grid-template-columns:1fr 1fr}.compare figure:nth-child(3){grid-column:span 2;display:grid;grid-template-columns:36% auto;gap:8px;align-items:center}.compare figure:nth-child(3) img{grid-row:1/3;grid-column:1}.compare figure:nth-child(3) figcaption{align-self:end}.compare figure:nth-child(3) table{align-self:start}figcaption b{font-size:24px}td:last-child{width:auto}#bars{gap:1px}.key{font-size:13px}}
+@media(max-width:480px){
+  h1{font-size:clamp(20px,5.9vw,26px)}
+  #best{padding-left:7px}header{gap:7px}
+  .compare figure:not(:last-child) tr{display:grid;grid-template-columns:1fr 1.5fr;align-items:center;border-bottom:1px solid #dfe1d7;padding:4px 0}
+  .compare figure:not(:last-child) td{padding:1px 0;border:none;white-space:nowrap}
+  .compare figure:not(:last-child) td:last-child{grid-column:span 2}
+}
+</style>
+<main>
+<header><div><h1>品牌字要保住多少？</h1><p>固定正面包装，以 13° 为基线。在满足条件的机位中选罐顶投影最大的角度。</p></div><div id="best">建议试拍<strong></strong></div></header>
+<div class="box">
+<div class="controls"><div class="line"><label for="ratio">最低保留</label><input id="ratio" type="range" min="70" max="100" step="0.5" value="95"><output id="pct" for="ratio"></output></div><label><input type="checkbox" id="pad"> 预留 ±1° 余量</label><button id="reset">重置</button></div>
+<p id="result" aria-live="polite"></p>
+</div>
+<div class="compare"></div>
+<div class="box">
+<h2 id="chartTitle">47 个机位的罐顶投影面积</h2>
+<p class="key">绿色达到品牌字要求，橙色为其中罐顶面积最大的一档。点选柱子查看实测值。</p>
+<div id="bars"></div><div class="ticks"><span>0°</span><span>23°</span><span>46°</span></div>
+<div id="probe"></div></div>
+<details><summary>量的是什么？</summary><p>每次只改俯视角度，步长 1°。用同一个 Three.js 正交相机和 1280 × 1600 渲染尺寸，固定光照方案、正面转角和物件摆放。品牌字取罐壁“借海”的可见笔画，罐顶包含顶盖、卷边、拉环和开口，按独立遮罩中覆盖至少一半的像素计数。海报为预览尺寸。</p>
+<p>保留比例 = 本机位的品牌字像素数 ÷ 13° 时的品牌字像素数。预留余量时，中心角和前后各 1° 都必须在测试范围且达标，再按中心角的罐顶面积选择。95% 为自设示例。观察结果仅适用于这款包装和这里测试过的机位。投影面积不能反映真实识别率或购买意愿。</p></details>
+</main>
+<script>
+const data=/*SAMPLES*/[],base=data[13],$=s=>document.querySelector(s),fmt=n=>n.toLocaleString("zh-CN");
+const rate=(v,r)=>((v/r-1)*100).toFixed(2);
+const delta=(v,r)=>v===r?"基线":(v>r?"+":"")+rate(v,r)+"%";
+const nodes=["基线","按目标筛选","大角度参照"].map(name=>{
+  const f=document.createElement("figure");f.innerHTML="<figcaption><span>"+name+"</span><b></b></figcaption><img width='448' height='560'><table><tbody></tbody></table>";
+  $(".compare").append(f);return f;
+});
+function show(f,p){
+ f.querySelector("b").textContent=p.angle+"°";
+ f.querySelector("img").src=p.preview;f.querySelector("img").alt=p.angle+" 度的借海广告";
+ f.querySelector("tbody").innerHTML=[["品牌字",p.brand,base.brand],["罐顶",p.lid,base.lid]].map(([k,v,r])=>"<tr><td>"+k+"</td><td>"+fmt(v)+" px²</td><td>"+delta(v,r)+"</td></tr>").join("");
+}
+show(nodes[0],base);show(nodes[2],data[42]);
+function update(){
+ const threshold=+$("#ratio").value,pad=$("#pad").checked;
+ const limit=Math.ceil(threshold*base.brand/100),ok=p=>!!p&&p.brand>=limit;
+ const fits=p=>ok(p)&&(!pad||ok(data[p.angle-1])&&ok(data[p.angle+1]));
+ const valid=data.filter(fits);
+ const best=valid.sort((a,b)=>b.lid-a.lid||b.brand-a.brand)[0];
+ $("#pct").value=threshold+"%";$("#best strong").textContent=best.angle+"°";
+ $("#result").textContent="品牌字至少 "+fmt(limit)+" px²，"+valid.length+" 个机位符合。选中机位保留 "+(100*best.brand/base.brand).toFixed(2)+"%，罐顶相对基线 "+delta(best.lid,base.lid)+"。";
+ show(nodes[1],best);
+ const bars=$("#bars");bars.replaceChildren();
+ for(const p of data){
+   const b=document.createElement("button");b.className=p===best?"current":fits(p)?"ok":"";
+   b.style.height=100*p.lid/Math.max(...data.map(x=>x.lid))+"%";
+   const tip=p.angle+"°　品牌字 "+fmt(p.brand)+" px²（"+(p.brand/base.brand*100).toFixed(2)+"%）　罐顶 "+fmt(p.lid)+" px²　"+(fits(p)?"达标":"未达标");
+   b.setAttribute("aria-label",tip);b.onfocus=b.onmouseenter=b.onclick=()=>$("#probe").textContent=tip;
+   bars.append(b);if(p===best)b.onclick();
+ }
+}
+$("#ratio").oninput=$("#pad").onchange=update;
+$("#reset").onclick=()=>{$("#ratio").value=95;$("#pad").checked=false;update()};
+update();
+</script></html>

@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0",
+  "title": "小满的旅行",
+  "canonical_svg": "artwork.svg",
+  "output_mode": "vector-strict",
+  "target_layers": 8,
+  "style": "Illustrated travel postcard with flat colours and paper grain",
+  "reference_provenance": "Original SVG illustration adapted from the daily studio design study. All geometry is local to artwork.svg."
+}

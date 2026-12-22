@@ -24,7 +24,13 @@ Normalize every edit into an inspectable request, then produce a structured patc
 }
 ```
 
-Selection modes are `layer`, `bbox`, `lasso`, `brush`, and `semantic-text`. A bounding box uses SVG viewBox coordinates. Lasso and brush modes save a full-canvas binary PNG under `masks/`; the mask limits location while `layer_ids` limits semantic ownership.
+Selection modes are `layer`, `bbox`, `lasso`, `brush`, and `semantic-text`. A bounding box uses viewBox coordinates. Lasso and brush modes save a full-canvas binary PNG under `masks/`.
+
+Pass the original editor file with `apply-patch PROJECT PLAN --request REQUEST --dry-run`. Repeat without `--dry-run` to commit. The tool takes the selection from the request even if the proposed plan leaves it out. The revision can be given as `source.base_revision` or `base_revision`. Every supplied revision must match. The plan may narrow the requested layer list. Pure text without targets requires resolution first.
+
+- SVG changes are checked against selected IDs. A selected group can move as a unit. A box or brush is a targeting hint and must be resolved to explicit IDs. A stroke, transform or shadow can extend past the original pixel boundary.
+- Raster patches use a binary mask or the pixels whose centres fall inside a left/top inclusive, right/bottom exclusive rectangle. Every decoded RGBA channel outside the region must match, including RGB under fully transparent pixels. Use single-frame PNGs at up to eight bits per channel. No partial-pixel guarantee is made for other formats.
+- Omitting both an explicit selection and a separate request invokes legacy whole-layer handling. Persisted locks remain effective. Use the editor request to carry temporary locks.
 
 ## Structured patch
 

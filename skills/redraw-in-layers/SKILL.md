@@ -28,6 +28,7 @@ This repository is an incubation prototype. It is not a released VULCA Effect Pa
 - For mixed vector, paint, and pixel treatment, keep the registered PNG render stack canonical and attach an `editable_source` plus `layer_type` to layers that need a vector or pixel source.
 - For an existing Layered Redraw folder, read `project.json` first and preserve its output mode unless the user requests a separate style or mode variant.
 - For validation, splitting, manifest generation, or local editor launch, run `scripts/layered_redraw.py` directly.
+- For quick hands-on changes, try `serve <project> --daily --open`. Keep the user's original by default. New captions, added photos and framing belong in the daily .draw.json file and exports. Only explicitly confirmed, supported vector changes are written back to a project. The regular editor retains the planning tools.
 - For style-specific decisions, read `references/styles.md` only after the user chooses or requests a style.
 
 ## Build reference intelligence
@@ -77,7 +78,7 @@ Read `references/raster-contract.md` before generating any layer files.
    - pure text mapped onto semantic layer and object IDs.
 3. Treat explicit selection as authoritative scope. Text describes the requested change; it does not authorize unrelated changes.
 4. Write or normalize an `edit-request.json` and a structured patch plan using `references/edit-contract.md`.
-5. Create a recoverable snapshot before applying an edit. Modify only targets inside `expected_changed_layers`.
+5. Pass the editor request separately using `apply-patch <project> <patch.json> --request <edit-request.json> --dry-run`. After checking scope, repeat without `--dry-run`. The engine snapshots before writing. For SVG, resolve a spatial selection to explicit object IDs. For PNG, keep the original mask or bounding box. Omitting both selection and request grants legacy whole-layer scope.
 6. Rebuild the manifest and verify that every untouched top-level layer has the same hash. If an unrelated layer changed, revert that edit and repair the patch.
 7. For SVG, preserve manually edited geometry. For raster, regenerate only selected PNG layers and apply them with `replace-layer-file`; never regenerate the whole stack for a local request.
 8. Use `layer-settings` for opacity, blend mode, ordering, labels, type, source, and dependencies. Use `diff` and `undo` instead of reconstructing an older version manually.

@@ -12,9 +12,9 @@ import hashlib
 import html
 import io
 import json
+import math
 import os
 import re
-import shutil
 import sys
 import tempfile
 import zipfile
@@ -152,7 +152,7 @@ def _layer_entries(index: dict[str, Any]) -> list[dict[str, Any]]:
     return layers
 
 
-def _image_info(path: Path) -> dict[str, Any]:
+def _image_info(path: Path | io.BytesIO) -> dict[str, Any]:
     pillow = _require_pillow()
     try:
         with pillow.open(path) as image:
@@ -178,6 +178,8 @@ def _image_info(path: Path) -> dict[str, Any]:
                     if 0 < alpha_value < 255 and red >= 248 and green >= 248 and blue >= 248
                 )
             return {
+                "format": image.format,
+                "frames": getattr(image, "n_frames", 1),
                 "width": image.width,
                 "height": image.height,
                 "mode": original_mode,
@@ -192,7 +194,7 @@ def _image_info(path: Path) -> dict[str, Any]:
         raise RasterLayeredError(f"Unable to read raster layer {path}: {exc}") from exc
 
 
-def _visible_palette(path: Path, limit: int) -> set[tuple[int, int, int]] | None:
+def _visible_palette(path: Path | io.BytesIO, limit: int) -> set[tuple[int, int, int]] | None:
     pillow = _require_pillow()
     colors: set[tuple[int, int, int]] = set()
     try:
@@ -273,6 +275,9 @@ def _manifest_layer(project_dir: Path, entry: dict[str, Any], position: int) -> 
         "depends_on": entry.get("depends_on", []),
         "z_index": entry.get("z_index", position),
     }
+    # Do not change revisions of pre-existing projects with no motion links.
+    scene = {k: entry[k] for k in ("follow", "follow_mode", "pivot", "support", "contact", "decoration") if k in entry}
+    state_payload.update(scene)
     state_digest = hashlib.sha256(
         json.dumps(state_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
@@ -302,6 +307,7 @@ def _manifest_layer(project_dir: Path, entry: dict[str, Any], position: int) -> 
         "opacity": entry.get("opacity", 1.0),
         "blend_mode": entry.get("blend_mode", "normal"),
         "depends_on": entry.get("depends_on", []),
+        **scene,
         "error": error,
     }
 
@@ -464,6 +470,24 @@ def validate_project(raw_target: str | Path, *, write_manifest_file: bool = Fals
                 )
             if layer_id in depends_on:
                 errors.append(f"Layer {layer_id} cannot depend on itself.")
+            if "follow" in entry and (not isinstance(entry["follow"], str) or entry["follow"] not in depends_on):
+                errors.append(f"Layer {layer_id} follow must name one of its depends_on layers.")
+            if "support" in entry or "contact" in entry:
+                point = entry.get("contact")
+                if (entry.get("support") not in depends_on or not isinstance(point, list) or len(point) != 2
+                        or not all(type(v) in (float, int) and -1e7 <= v <= 1e7 for v in point)):
+                    errors.append(f"Layer {layer_id} requires a support dependency and a finite contact point [x, y].")
+        if "follow_mode" in entry and (
+            not entry.get("follow") or entry["follow_mode"] not in ("move", "attach", "floor")
+        ):
+            errors.append(f"Layer {layer_id} follow_mode requires follow and move, attach or floor.")
+        if "pivot" in entry:
+            pivot = entry["pivot"]
+            if (not isinstance(pivot, list) or len(pivot) != 2
+                    or not all(type(v) in (int, float) and -1e7 <= v <= 1e7 for v in pivot)):
+                errors.append(f"Layer {layer_id} requires a finite pivot [x, y].")
+        if "decoration" in entry and not isinstance(entry["decoration"], bool):
+            errors.append(f"Layer {layer_id} decoration must be a boolean.")
         editable_source = entry.get("editable_source")
         if layer_type == "vector" and not isinstance(editable_source, str):
             errors.append(f"Vector layer {layer_id} requires editable_source pointing to an SVG file.")
@@ -1224,6 +1248,17 @@ def viewer_svg(raw_target: str | Path) -> bytes:
         layer_type = html.escape(str(entry.get("layer_type", "pixel" if pixel_art else "raster")), quote=True)
         editable_source = html.escape(str(entry.get("editable_source", "")), quote=True)
         depends_on = html.escape(" ".join(entry.get("depends_on", [])), quote=True)
+        follow = f' data-follow="{html.escape(str(entry["follow"]), quote=True)}"' if "follow" in entry else ""
+        if "follow_mode" in entry:
+            follow += f' data-follow-mode="{html.escape(str(entry["follow_mode"]), quote=True)}"'
+        if isinstance(entry.get("pivot"), list):
+            pivot = html.escape(" ".join(map(str, entry["pivot"])), quote=True)
+            follow += f' data-pivot="{pivot}"'
+        if "support" in entry and isinstance(entry.get("contact"), list):
+            point = html.escape(" ".join(map(str, entry["contact"])), quote=True)
+            follow += f' data-support="{html.escape(str(entry["support"]), quote=True)}" data-contact="{point}"'
+        if entry.get("decoration") is True:
+            follow += ' data-decoration="true"'
         display = "none" if entry.get("visible", True) is False else "inline"
         locked = "true" if entry.get("locked", False) else "false"
         endpoint = f"/api/layer/{quote(raw_layer_id, safe='')}"
@@ -1233,7 +1268,7 @@ def viewer_svg(raw_target: str | Path) -> bytes:
         bbox_text = " ".join(f"{float(value):g}" for value in bbox)
         nodes.extend(
             [
-                f'  <g id="{layer_id}" data-layer="true" data-label="{label}" data-label-zh="{label_zh}" data-label-en="{label_en}" data-locked="{locked}" data-layer-type="{layer_type}" data-editable-source="{editable_source}" data-blend-mode="{blend_mode}" data-opacity="{opacity:g}" data-depends-on="{depends_on}" data-bbox="{bbox_text}" inkscape:groupmode="layer" inkscape:label="{label}" display="{display}" style="mix-blend-mode:{blend_mode}">',
+                f'  <g id="{layer_id}" data-layer="true" data-label="{label}" data-label-zh="{label_zh}" data-label-en="{label_en}" data-locked="{locked}" data-layer-type="{layer_type}" data-editable-source="{editable_source}" data-blend-mode="{blend_mode}" data-opacity="{opacity:g}" data-depends-on="{depends_on}"{follow} data-bbox="{bbox_text}" inkscape:groupmode="layer" inkscape:label="{label}" display="{display}" style="mix-blend-mode:{blend_mode}">',
                 f'    <image id="{layer_id}-bitmap" href="{endpoint}" x="0" y="0" width="{width}" height="{height}" opacity="{opacity:g}" preserveAspectRatio="none"{rendering}/>',
                 "  </g>",
             ]
@@ -1354,15 +1389,150 @@ def update_layer_settings(
     }
 
 
+def _read_selection_mask(
+    project: Path, meta: Any, canvas: tuple[int, int], mode: str | None,
+) -> Any:
+    """Resolve a saved editor selection, including older file-only references."""
+    if not isinstance(meta, dict) or not isinstance(meta.get("file"), str):
+        raise RasterLayeredError("selection.mask must name a binary PNG under masks/")
+    relative = Path(meta["file"])
+    if relative.anchor or ".." in relative.parts or relative.parts[:1] != ("masks",):
+        raise RasterLayeredError("selection.mask.file must be relative to the project's masks/ directory")
+    file = _resolve_inside(project, meta["file"], field="selection.mask.file")
+    if file != project / relative or file.suffix.lower() != ".png" or not file.is_file():
+        raise RasterLayeredError("selection.mask.file must be an existing PNG under masks/")
+
+    index_path = _resolve_inside(project, "masks/index.json", field="mask index")
+    records = _read_json(index_path).get("masks", [])
+    if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
+        raise RasterLayeredError("Invalid mask index")
+    registered = [item for item in records if Path(str(item.get("file"))) == file.relative_to(project)]
+    if len(registered) > 1 or ("id" in meta and (not registered or meta["id"] != registered[0].get("id"))):
+        raise RasterLayeredError("selection.mask does not match the registered mask ID")
+    if registered and not registered[0].get("sha256"):
+        raise RasterLayeredError("Registered selection.mask is missing sha256")
+    try:
+        payload = file.read_bytes()
+        digest = hashlib.sha256(payload).hexdigest()
+        for record in [*registered, meta]:
+            if record.get("sha256", digest) != digest:
+                raise RasterLayeredError("selection.mask sha256 mismatch")
+            if "canvas" in record and record["canvas"] != {"width": canvas[0], "height": canvas[1]}:
+                raise RasterLayeredError("selection.mask canvas mismatch")
+            if "selection_mode" in record:
+                kind = record["selection_mode"]
+                if kind not in ("lasso", "brush") or (mode is not None and mode != kind):
+                    raise RasterLayeredError("selection.mask selection mode mismatch")
+                mode = kind
+        with _require_pillow().open(io.BytesIO(payload), formats=["PNG"]) as image:
+            if image.size != canvas or image.mode not in ("L", "1") or image.n_frames != 1 or "transparency" in image.info:
+                raise RasterLayeredError("selection.mask must be a single-channel PNG matching the canvas")
+            mask = image.convert("L")
+    except (ValueError, OSError) as exc:
+        raise RasterLayeredError(f"Cannot read selection.mask: {exc}") from exc
+    counts = mask.histogram()
+    if not counts[255] or any(counts[1:255]):
+        raise RasterLayeredError("selection.mask must be non-empty and binary (0 or 255)")
+    return mask
+
+
+def _bbox_mask(selection: dict[str, Any], canvas: tuple[int, int]) -> Any:
+    """Match editor viewBox units; include centers in a left/top-closed rectangle."""
+    box = selection.get("bbox")
+    normalized = selection.get("bbox_normalized")
+    for values, maximum in ((box, max(canvas)), (normalized, 1)):
+        if values is not None and (
+            not isinstance(values, list) or len(values) != 4
+            or any(type(v) not in (int, float) or not 0 <= v <= maximum for v in values)
+        ):
+            raise RasterLayeredError("selection bbox must contain four nonnegative finite coordinates")
+    if normalized is not None:
+        if box is None:
+            box = [v * size for v, size in zip(normalized, canvas * 2)]
+        elif any(abs(v / size - n) > 5.01e-7 for v, size, n in zip(box, canvas * 2, normalized)):
+            # Editor writes normalized coordinates rounded to six decimal places.
+            raise RasterLayeredError("selection bbox and bbox_normalized disagree")
+    if box is None:
+        raise RasterLayeredError("A bbox selection needs a rectangle")
+    x, y, width, height = box
+    if width <= 0 or height <= 0 or x + width > canvas[0] + 1e-9 or y + height > canvas[1] + 1e-9:
+        raise RasterLayeredError("selection bbox must be non-empty and inside the canvas")
+    bounds = tuple(math.ceil(v - 0.5) for v in (x, y, x + width, y + height))
+    if bounds[0] >= bounds[2] or bounds[1] >= bounds[3]:
+        raise RasterLayeredError("selection bbox contains no pixel centers")
+    mask = _require_pillow().new("L", canvas)
+    mask.paste(255, bounds)
+    return mask
+
+
+def _selection_scope(
+    project: Path, patch: dict[str, Any], canvas: tuple[int, int], expected: set[str], known: set[str],
+) -> Any:
+    if "selection" not in patch:
+        return None  # Legacy whole-layer patches.
+    selection = patch["selection"]
+    if not isinstance(selection, dict) or selection.get("object_ids", []) != []:
+        raise RasterLayeredError("Raster selection must be an object without vector object IDs")
+    selected = selection.get("layer_ids")
+    if "layer_ids" in selection and (
+        not isinstance(selected, list) or not all(isinstance(i, str) for i in selected)
+        or not expected <= set(selected) <= known
+    ):
+        raise RasterLayeredError("Raster selection.layer_ids must include all expected layers and only known IDs")
+    mode = selection.get("mode")
+    mask = selection.get("mask")
+    has_box = selection.get("bbox") is not None or selection.get("bbox_normalized") is not None
+    if mode in ("lasso", "brush") or mask is not None:
+        if has_box or mode not in ("lasso", "brush", None):
+            raise RasterLayeredError("Ambiguous selection.mask and selection mode or bbox")
+        return _read_selection_mask(project, mask, canvas, mode)
+    if mode == "bbox" or has_box:
+        if mode not in ("bbox", None):
+            raise RasterLayeredError("Ambiguous selection bbox and selection mode")
+        return _bbox_mask(selection, canvas)
+    if not selected or mode not in ("layer", "semantic-text", None):
+        raise RasterLayeredError("Raster selection must define a layer, bbox or mask")
+    return None
+
+
+def _check_pixel_scope(destination: Path, replacement: bytes, mask: Any, target: str, digest: str) -> None:
+    """Compare all four decoded channels, including RGB under fully transparent pixels."""
+    try:
+        original = destination.read_bytes()
+        if hashlib.sha256(original).hexdigest() != digest:
+            raise RasterLayeredError(f"Original raster layer {target} changed since selection")
+        with Image.open(io.BytesIO(original), formats=["PNG"]) as old, Image.open(io.BytesIO(replacement)) as new:
+            if old.size != mask.size or old.n_frames != 1:
+                raise RasterLayeredError(f"Cannot check selection on {target}: invalid original PNG")
+            # PNG IHDR bit depth. Pillow's RGBA conversion discards low bits from 16-bit inputs.
+            if original[24] > 8 or replacement[24] > 8:
+                raise RasterLayeredError(f"Pixel selection on {target} requires at most 8 bits per channel")
+            delta = ImageChops.difference(old.convert("RGBA"), new.convert("RGBA"))
+    except (ValueError, OSError) as exc:
+        raise RasterLayeredError(f"Cannot check selection on {target}: {exc}") from exc
+    delta.paste((0, 0, 0, 0), mask=mask)
+    escaped = delta.getbbox(alpha_only=False)
+    if escaped:
+        raise RasterLayeredError(f"Replacement {target} changed pixels outside the selection: {escaped}")
+
+
 def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool = False) -> dict[str, Any]:
     project_dir, config, _, index = resolve_project(raw_target)
     patch_file = Path(patch_path).expanduser().resolve()
     patch = _read_json(patch_file, required=True)
     before = build_manifest(project_dir)
-    if patch.get("base_revision") and patch["base_revision"] != before["revision"]:
-        raise RasterLayeredError(
-            f"Patch base_revision {patch['base_revision']} does not match current {before['revision']}"
-        )
+    origin = patch.get("source", {})
+    context = patch.get("ui_context", {})
+    if not isinstance(origin, dict) or not isinstance(context, dict):
+        raise RasterLayeredError("Patch source and ui_context must be objects")
+    revisions = [part["base_revision"] for part in (patch, origin) if "base_revision" in part]
+    if "selection" in patch and not revisions:
+        raise RasterLayeredError("A selection needs the base_revision it was made against")
+    if any(value != before["revision"] for value in revisions):
+        raise RasterLayeredError(f"Patch base_revision does not match current {before['revision']}")
+    locked = context.get("locked_layers", [])
+    if not isinstance(locked, list) or not all(isinstance(i, str) and i.strip() for i in locked):
+        raise RasterLayeredError("ui_context.locked_layers must be an array of non-empty IDs")
     expected_raw = patch.get("expected_changed_layers")
     if not isinstance(expected_raw, list) or not expected_raw or not all(isinstance(value, str) for value in expected_raw):
         raise RasterLayeredError("expected_changed_layers must be a non-empty array of layer IDs")
@@ -1385,14 +1555,22 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
     if not isinstance(operations, list) or not operations:
         raise RasterLayeredError("operations must be a non-empty array")
 
-    prepared: list[tuple[str, Path, Path]] = []
+    width, height = _canvas(config, index)
+    if "view_box" in origin and origin["view_box"] != [0, 0, width, height]:
+        raise RasterLayeredError("Raster selection view_box does not match the current canvas")
+    scope = _selection_scope(project_dir, patch, (width, height), expected, set(entries))
+    before_hashes = {item["id"]: item["sha256"] for item in before["layers"]}
+    # Pin the exact PNG bytes validated below, even when sources are other layers.
+    prepared: list[tuple[str, bytes, Path]] = []
     operation_targets: set[str] = set()
     for operation in operations:
         if not isinstance(operation, dict):
             raise RasterLayeredError("Every raster patch operation must be an object")
         target_id = operation.get("target_id")
-        if target_id not in expected:
+        if not isinstance(target_id, str) or target_id not in expected:
             raise RasterLayeredError(f"Patch target {target_id} is outside expected_changed_layers")
+        if entries[target_id].get("locked") or target_id in locked:
+            raise RasterLayeredError(f"Raster layer {target_id} is locked")
         if target_id in operation_targets:
             raise RasterLayeredError(f"Raster patches may replace layer {target_id} only once")
         operation_targets.add(target_id)
@@ -1412,8 +1590,10 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
         destination = _resolve_inside(project_dir, entry.get("file"), field=f"{target_id}.file")
         if source.suffix.lower() != ".png":
             raise RasterLayeredError("Replacement raster layers must be PNG files")
-        source_info = _image_info(source)
-        width, height = _canvas(_read_json(project_dir / "project.json"), index)
+        payload = source.read_bytes()
+        source_info = _image_info(io.BytesIO(payload))
+        if source_info["format"] != "PNG" or source_info["frames"] != 1:
+            raise RasterLayeredError(f"Replacement {target_id} must be a single PNG image")
         if (source_info["width"], source_info["height"]) != (width, height):
             raise RasterLayeredError(
                 f"Replacement {target_id} is {source_info['width']}×{source_info['height']}; expected {width}×{height}."
@@ -1432,7 +1612,9 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
                 raise RasterLayeredError(
                     f"Pixel-art replacement {target_id} must use only alpha 0 or 255"
                 )
-        prepared.append((target_id, source, destination))
+        if scope is not None:
+            _check_pixel_scope(destination, payload, scope, target_id, before_hashes[target_id])
+        prepared.append((target_id, payload, destination))
 
     if _is_pixel_art(config):
         pixel_options = config.get("pixel_art", {})
@@ -1445,7 +1627,7 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
             or not 2 <= palette_size <= 256
         ):
             raise RasterLayeredError("pixel_art.palette_size must be an integer between 2 and 256")
-        replacements = {layer_id: source for layer_id, source, _ in prepared}
+        replacements = {layer_id: io.BytesIO(payload) for layer_id, payload, _ in prepared}
         candidate_palette: set[tuple[int, int, int]] = set()
         for layer_id, entry in entries.items():
             source = replacements.get(layer_id) or _resolve_inside(
@@ -1464,12 +1646,8 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
                 f"Pixel-art patch would use {len(candidate_palette)} visible colors; limit is {palette_size}"
             )
 
-    before_hashes = {item["id"]: item["sha256"] for item in before["layers"]}
-    changed = sorted(
-        layer_id
-        for layer_id, source, _ in prepared
-        if before_hashes.get(layer_id) != _sha256(source)
-    )
+    planned = {layer_id: hashlib.sha256(payload).hexdigest() for layer_id, payload, _ in prepared}
+    changed = sorted(layer_id for layer_id, digest in planned.items() if before_hashes.get(layer_id) != digest)
     if not changed:
         raise RasterLayeredError("Raster patch produced no layer changes")
     result = {
@@ -1501,16 +1679,23 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
     ]
     backup_paths = {destination for _, _, destination in prepared} | set(derived)
     backups = {path: path.read_bytes() if path.is_file() else None for path in backup_paths}
+    # A slow snapshot must not let an old selection overwrite a newer edit or lock.
+    if resolve_project(project_dir)[3] != index:
+        raise RasterLayeredError("Raster layer settings changed during the patch")
+    for layer_id, _, destination in prepared:
+        prior = backups[destination]
+        if (hashlib.sha256(prior).hexdigest() if prior is not None else None) != before_hashes[layer_id]:
+            raise RasterLayeredError(f"Original raster layer {layer_id} changed during the patch")
     staged: list[tuple[Path, Path]] = []
     try:
-        for _, source, destination in prepared:
+        for _, payload, destination in prepared:
             destination.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(
                 mode="wb", suffix=".png", prefix="layered-raster-patch-", dir=destination.parent, delete=False
             ) as handle:
                 temp_path = Path(handle.name)
-            shutil.copyfile(source, temp_path)
-            staged.append((temp_path, destination))
+                staged.append((temp_path, destination))
+                handle.write(payload)
         for temp_path, destination in staged:
             os.replace(temp_path, destination)
         validation = validate_project(project_dir)
@@ -1519,6 +1704,8 @@ def apply_patch(raw_target: str | Path, patch_path: str | Path, *, dry_run: bool
         compose_result = compose_project(project_dir)
         after = build_manifest(project_dir)
         after_hashes = {item["id"]: item["sha256"] for item in after["layers"]}
+        if any(after_hashes.get(layer_id) != digest for layer_id, digest in planned.items()):
+            raise RasterLayeredError("Written raster layers do not match validated replacements")
         escaped = sorted(
             layer_id
             for layer_id, digest in before_hashes.items()

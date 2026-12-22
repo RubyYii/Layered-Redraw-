@@ -1,0 +1,304 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>借海 · 一口到海边</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153e40;background:#f1eee5;font:15px/1.6 "Microsoft YaHei",sans-serif}
+main{min-height:100svh;display:flex;align-items:center;justify-content:center;gap:clamp(30px,6vw,110px);padding:30px}
+section{width:min(65vw,66svh,760px);line-height:0;position:relative;box-shadow:0 13px 39px #42372322,0 2px 4px #42372312}
+#poster{width:100%;height:auto;cursor:ew-resize;touch-action:pan-y}
+aside{max-width:300px}h1{font:600 42px/1.2 STKaiti,KaiTi,serif;letter-spacing:2px;margin:12px 0 35px}
+small{font-size:12px;letter-spacing:.19em;color:#496964}
+nav{display:flex;gap:6px}button{font:inherit;cursor:pointer;background:none;color:inherit;border-radius:50px;border:1px solid #86a29b;padding:7px 15px;white-space:nowrap}button[aria-pressed="true"]{color:#fffdf1;background:#184e4d;border-color:#184e4d}
+label{display:flex;justify-content:space-between;margin:25px 0 3px;gap:10px}input{width:100%;margin:0;accent-color:#126661;cursor:pointer}footer{display:flex;align-items:center;justify-content:space-between;margin-top:28px;gap:16px}
+p{font-size:14px;color:#4e665e;max-width:18em;min-height:4em}#reset{border:0;padding:6px 0;text-decoration:underline;text-underline-offset:5px;font-size:14px}
+#png{background:#f2af25;border-color:#f2af25;color:#22352c;font-weight:600}
+@media(max-width:720px){main{flex-direction:column;gap:16px;padding:14px}section,aside{width:min(92vw,48svh);max-width:94vw}aside{max-width:none}h1,small{display:none}nav,footer{justify-content:space-between}nav button{padding:5px 12px;font-size:14px}label{margin-top:8px}p{margin:6px 0;font-size:13px;min-height:0;max-width:none}footer{margin-top:10px}}
+</style>
+<main>
+<section><canvas id="poster" width="1280" height="1600" aria-label="柠檬冰茶广告，左右拖动可转动罐身"></canvas></section>
+<aside>
+<small>叠绘　/　包装概念试作</small><h1>一口到海边</h1>
+<nav id="modes"><button data-look="0" aria-pressed="true">立体</button><button data-look="1" aria-pressed="false">三渲二</button><button data-look="2" aria-pressed="false">灰模</button></nav>
+<p id="how">拖动罐身，看看反光怎样掠过罐壁。切换画法时，镜头和摆位会保持不变。</p>
+<label for="spin">罐身转角 <output id="deg">0°</output></label><input id="spin" type="range" min="-80" max="80" value="0">
+<label for="tilt">俯视角度 <output id="pitch">13°</output></label><input id="tilt" type="range" min="0" max="46" value="13">
+<footer><button id="reset">回到正面</button><button id="png">存下海报 ↓</button></footer>
+</aside></main>
+
+<script>/*The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/window.THREE={};(function(exports){/*__BUNDLED_THREE_CJS__*/})(window.THREE);</script><script type="module">const T=window.THREE;
+const $=id=>document.getElementById(id),pic=$("poster"),ctx=pic.getContext('2d',{alpha:false,willReadFrequently:true});
+const W=pic.width,H=pic.height;
+const sea="#00545b",dark="#063f41",chalk="#fff7d9",sun="#ffd53c",red="#fa5b25";
+const rnd=k=>{let a=k;return ()=>{a=(Math.imul(1664525,a)+1013904223)>>>0;return a/4294967296}};
+const gen=rnd(37177);
+const geo=new T.Scene(),cam=new T.OrthographicCamera(-2.72,2.72,3.4,-3.4,.1,66);
+cam.position.z=12;cam.lookAt(0,0,0);
+const renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setClearColor(0,0);renderer.setSize(W,H,false);
+let look=0;
+const group=(parent,x=0,y=0,z=0)=>{const n=new T.Group();parent.add(n);n.position.set(x,y,z);return n};
+const stand=group(geo,.54,.02,.1);stand.rotation.z=-.217;
+const can=group(stand);
+function radial(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()}
+function polygon(c,col,pts){c.fillStyle=col;c.beginPath();for(let j=0;j<pts.length;j+=2)c.lineTo(pts[j],pts[j+1]);c.closePath();c.fill()}
+function text(c,t,x,y,font,fill,align='center'){c.fillStyle=fill;c.font=font;c.textAlign=align;c.fillText(t,x,y)}
+function line(c,col,w,pts){c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.beginPath();for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.stroke()}
+function tex(w,h,draw){
+ const el=document.createElement('canvas');el.width=w;el.height=h;
+ const c=el.getContext('2d');draw(c,w,h);const t=new T.CanvasTexture(el);t.anisotropy=4;return t
+}
+const brand=tex(3072,1792,(c,w,h)=>{
+ c.fillStyle="#ffcf2d";c.fillRect(0,0,w,h);c.translate(w/2,0);
+ for(let i=-2;i<=2;i++){
+   c.save();c.translate(i*w/2,0);
+   radial(c,55,990,410,"#ffad16");radial(c,55,990,376,"#ffefad");
+   radial(c,55,990,350,"#ffa61c");
+   for(let q=0;q<12;q++){
+     c.save();c.translate(55,990);c.rotate(Math.PI*q/6+.09);
+     polygon(c,"#fff1b9",[0,-5,354,-11,354,11,0,5]);c.restore()
+   }
+   radial(c,55,990,46,"#fff1b9");
+   c.restore()
+ }
+ for(let j=0;j<4;j++){
+   c.fillStyle=["#08abb0","#00838f","#006375","#034553"][j];c.beginPath();
+   for(let x=-w/2;x<=w/2;x+=4)c.lineTo(x,918+j*183+(68+j*9)*Math.sin((x+100*j)*2*Math.PI/1536+j*1.1));c.lineTo(1536,h);c.lineTo(-1536,h);c.fill()
+ }
+ const r=rnd(936);
+ for(let i=0;i<280;i++){let x=3072*(r()-.5),y=1010+r()*695;if(Math.abs(x)<340&&y>1425)continue;
+   line(c,i%3?'#7edcc8':'#ecfec1',1+r()*6,[x,y,x+9+55*r(),y-2])}
+ for(let i=-1;i<=1;i++){
+  c.save();c.translate(i*w/2,0);
+  text(c,"借海",0,399,'bold 331px "STKaiti","KaiTi",serif',dark);
+  text(c,"柠  檬  冰  茶",0,544,'bold 92px "Microsoft YaHei",sans-serif',dark);
+  c.save();c.translate(-43,1170);c.rotate(.064);
+  polygon(c,"#003747",[-304,-49,287,-49,210,22,-178,22]);
+  line(c,"#ff681d",21,[-304,-49,280,-49]);line(c,"#004053",13,[-24,-78,-24,-508]);
+  polygon(c,chalk,[-2,-486,-2,-87,216,-93,193,-165,161,-247,117,-320,52,-417]);
+  polygon(c,chalk,[-56,-380,-56,-81,-244,-81]);
+  polygon(c,red,[-18,-500,116,-460,-18,-436]);
+  for(let i=0;i<7;i++)line(c,i%2?"#ffbe2b":"#fff5c5",8,[45*Math.cos(i*58)-128+i*11,45+24*i,161-i*21,45+24*i]);c.restore();
+  text(c,"LEMON  ICED  TEA",0,1585,'bold 62px Georgia,serif',chalk);
+  c.strokeStyle=chalk;c.lineWidth=6;c.beginPath();c.moveTo(-90,1668);c.bezierCurveTo(-45,1637,35,1702,90,1665);c.stroke();
+  c.restore()
+ }
+});
+const flesh=tex(960,960,(c,w,h)=>{
+ const r=rnd(371);
+ radial(c,480,480,480,"#ffd229");radial(c,480,480,449,"#fff7c9");
+ c.translate(480,480);
+ for(let j=0;j<10;j++){
+   c.save();c.rotate(j*Math.PI/5+.04);c.fillStyle=j%2?"#ffbc12":"#ffd335";
+   c.beginPath();c.moveTo(43,-4);c.lineTo(398,-119);c.quadraticCurveTo(443,-14,400,119);c.lineTo(43,4);c.fill();
+   for(let k=0;k<125;k++){
+     const a=(r()-.5)*.51,s=70+r()*301;c.save();c.rotate(a);
+     c.globalAlpha=.08+r()*.50;c.fillStyle=k%4?'#fff9bb':'#f29e05';c.beginPath();c.ellipse(s,0,4+r()*28,1+r()*4,0,0,Math.PI*2);c.fill();c.restore()
+   }
+   if(j===1||j===6||j===8){c.fillStyle="#fff6bd";c.beginPath();c.ellipse(143,11,32,13,.15,0,Math.PI*2);c.fill()}
+   c.restore()
+ }radial(c,0,0,31,"#fff7ce");
+});
+const white=tex(4,4,c=>{c.fillStyle="#fff";c.fillRect(0,0,4,4)});
+const mode={value:0};
+function mat(color,kind=0,t=white){
+ return new T.ShaderMaterial({
+   uniforms:{tone:mode,base:{value:new T.Color(color).convertLinearToSRGB()},art:{value:t},variant:{value:kind}},
+   vertexShader:`varying vec3 n;varying vec3 p;varying vec2 st;
+   void main(){n=normalize(normalMatrix*normal);p=position;st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec3 n;varying vec3 p;varying vec2 st;
+   uniform vec3 base;uniform sampler2D art;uniform float tone,variant;
+   float band(float x,float center,float width){float d=(x-center)/width;return exp(-d*d);}
+   void main(){
+    vec3 N=normalize(n);vec3 rgb=base*texture2D(art,st).rgb;
+    vec3 L=normalize(vec3(-.64,.73,.61));
+    float lit=dot(N,L),edge=1.-max(0.,N.z),x=N.x;
+    float metal=step(.5,variant)*(1.-step(1.5,variant));
+    float dew=step(1.5,variant)*(1.-step(2.5,variant));
+    float label=step(2.5,variant)*(1.-step(3.5,variant));
+    float peel=step(3.5,variant);
+    float noise=fract(sin(dot(floor(p.xy*148.+p.z*55.),vec2(11.213,71.333)))*4813.);
+    vec3 outc;
+    if(tone>1.5){
+      outc=vec3(.84,.851,.85)*(.57+.36*lit+.11*max(0.,N.y)+.08*N.z)+.055*edge;
+    } else if(tone>.5){
+      vec3 shade=vec3(.79,.66,.63);
+      if(variant>4.5)shade=vec3(.42,.6,.66);
+      outc=rgb*(lit<-.20?shade:lit<.25?vec3(.98,.86,.79):vec3(1.,1.,.998));
+      if(lit>.88)outc=mix(outc,vec3(1.,.95,.72),.15);
+      if(metal>.5)outc=(lit<-.25||x>.43&&x<.6)?vec3(.04,.26,.3):(lit<.18?vec3(.41,.68,.67):vec3(.95,.97,.87));
+      if(label>.5&&x<-.69&&x>-.78)outc=mix(outc,vec3(1.,.99,.78),.28);
+      if(x>.865&&x<.959&&label>.5)outc=mix(outc,vec3(1.,.87,.53),.25);
+      if(label>.5&&x<-.78&&x>-.92)outc=mix(outc,vec3(1.,.99,.78),.12);
+      if(N.z<.13)outc=vec3(.01,.25,.28);
+      if(dew>.5)outc=lit>.55?vec3(1.,.99,.78):vec3(.89,.51,.02);
+      if(peel>.5&&noise>.955)outc*=.865;
+    }else{
+      float diffuse=.8+.29*lit+.075*N.z;
+      float shine=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),28.);
+      float env=.52*band(x,-.56,.23)+.14*band(x,.17,.32)+.78*band(x,.95,.09)+.28*band(x,-.94,.1);
+      outc=rgb*diffuse+vec3(.8,.9,1.)*.18*shine;
+      if(label>.5){
+        outc=rgb*(.73+.23*lit+.10*N.z+.21*env)+vec3(.86,.97,1.)*env*.23;
+        outc+=.12*vec3(.92,1.,1.)*band(x,-.694,.046);
+        outc+=vec3(.7,.4,.2)*band(x,.95,.11)*.17;
+        outc*=.82+.18*smoothstep(0.,.056,min(st.y,1.-st.y));
+      }
+      if(metal>.5){
+        float strip=.18+.34*(lit+.5)+env*.51+.59*band(x,-.73,.10)+.33*band(x,.25,.19)-.34*band(x,-.1,.16)+.65*band(x,.79,.075)+.3*band(x,-.98,.06);
+        vec3 s=mix(vec3(.06,.2,.23),vec3(1.,1.,.97),strip+N.y*.15);
+        s+=.20*smoothstep(.2,.84,N.y);outc=s+.045*(noise-.5);
+      }
+      if(dew>.5){
+        outc=rgb*(.68-.35*lit)+shine*vec3(.96,1.,1.)+vec3(.6,.91,1.)*pow(edge,4.)*.47;
+        outc+=vec3(1.,.87,.45)*.47*pow(max(0.,-lit+.18),6.);
+      }
+      if(peel>.5)outc=rgb*(.78+.188*lit+.041*N.z)+.024*shine+.045*(noise-.5);
+      outc+=vec3(.9,1.,1.)*.105*pow(edge,5.);
+    }
+    gl_FragColor=vec4(outc,1.);
+   }`
+ });
+}
+function mesh(parent,shape,surface,x=0,y=0,z=0){
+  const m=new T.Mesh(shape,surface);m.position.set(x,y,z);parent.add(m);return m
+}
+const metal=mat("#dbe3df",1),ink=mat("#194643"),coat=mat("#ffffff",3,brand),lemon=mat("#ffca00",4),fruit=mat("#ffffff",4,flesh),green=mat("#00855e",5);
+const body=mesh(can,new T.CylinderGeometry(1,1,3.64,160,1,true,-Math.PI),coat);
+function profile(nodes){return new T.LatheGeometry(nodes.map(([x,y])=>new T.Vector2(x,y)),160)}
+mesh(can,profile([[1,1.818],[.998,1.84],[.988,1.888],[.963,1.93],[.907,2.033],[.899,2.07],[.903,2.095],[.92,2.11],[.925,2.162],[.90,2.17],[.828,2.163],[.824,2.10],[.794,2.085],[0,2.085]]),metal);
+mesh(can,profile([[0,-2.14],[.84,-2.14],[.872,-2.13],[.884,-2.1],[.884,-2.045],[.97,-1.946],[.99,-1.908],[1,-1.82]]),metal);
+function ring(r,y,t,parent=can,surface=metal){
+ const edge=mesh(parent,new T.TorusGeometry(r,t,14,128),surface,0,y,0);edge.rotation.x=Math.PI/2;return edge}
+ring(.902,2.15,.045);ring(.886,2.097,.013);ring(.813,2.128,.018);ring(.688,2.092,.009);ring(.85,-2.118,.028);
+const lid=mesh(can,new T.CylinderGeometry(.712,.712,.013,96),mat("#afbbb8"),0,2.087,0);
+const eye=mesh(can,new T.SphereGeometry(.24,32,16),ink,0,2.095,.384);eye.scale.set(1.32,.058,.89);
+const opener=ring(.20,2.132,.053);opener.scale.set(.77,1.39,.62);opener.position.z=-.16;
+mesh(can,new T.CylinderGeometry(.106,.106,.042,30),metal,0,2.143,.035);
+const beads=[],drops=[mat("#ffbf24",2),mat("#33b4bb",2)];
+const beadShape=new T.SphereGeometry(1,14,10);
+for(let k=0;k<185;k++){
+ const a=gen()*5-2.5,y=-1.73+3.49*gen(),r=.008+.038*gen()**3;
+ if(Math.abs(a)<.69&&y<1.64&&y>-1.55)continue;
+ const m=mesh(can,beadShape,drops[y<-.18?1:0],Math.sin(a)*1.004,y,Math.cos(a)*1.004);
+ m.scale.set(r,r*(1.06+.38*gen()),r*.73);m.rotation.y=a;beads.push(m)
+}
+function wedge(x,y,z,size,rx,ry,rz){
+ const part=group(geo,x,y,z);part.rotation.set(rx,ry,rz);part.scale.setScalar(size);
+ const face=mesh(part,new T.CircleGeometry(.993,98),fruit,0,0,.13);
+ const side=mesh(part,new T.CylinderGeometry(1,1,.25,98),lemon);side.rotation.x=Math.PI/2;
+ mesh(part,new T.TorusGeometry(.968,.033,14,120),lemon,0,0,.109);
+ return part
+}
+const slice=wedge(-1.35,-1.82,1.01,.925,-.54,-.28,-.32);
+function leaf(x,y,z,rz,ry,s){
+ const part=group(geo,x,y,z);part.rotation.z=rz;part.rotation.y=ry;part.scale.setScalar(s);
+ for(const d of [-1,1]){
+   const f=[],v=[];for(let i=0;i<=28;i++){
+     const u=i/28,sy=Math.sin(u*Math.PI);
+     v.push(0,u*1.77,sy*.21,d*.45*sy,u*1.77,sy*.04);
+     if(i<28){let a=i*2;f.push(a,a+1,a+2,a+1,a+3,a+2)}
+   }
+   const shape=new T.BufferGeometry();shape.setIndex(f);shape.setAttribute("position",new T.Float32BufferAttribute(v,3));shape.computeVertexNormals();
+   const m=mat(d>0?'#038765':'#006350',5);m.side=T.DoubleSide;mesh(part,shape,m);
+ }
+ const curve=new T.CatmullRomCurve3([0,.2,.5,.8,1].map(t=>new T.Vector3(0,t*1.77,.21*Math.sin(t*Math.PI)+.004)));
+ mesh(part,new T.TubeGeometry(curve,24,.012,6,false),mat('#b5d664'));
+}
+leaf(-1.23,-1.51,-.32,.76,.22,.978);leaf(-1.46,-1.52,-.28,-.17,-.23,.94);
+const airborne=[];
+for(const [x,y,s] of [[-1.98,.02,.08],[-2.16,.28,.035],[-1.52,.12,.047],[1.898,-1.39,.103],[2.116,-1.11,.054],[1.72,-1.65,.046]]){
+  const d=mesh(geo,new T.SphereGeometry(s,28,20),mat('#fabc19',2),x,y,.44);d.scale.y=1.22;d.rotation.z=x>0?-.65:.62;airborne.push(d)
+}
+function paintBase(c){
+ c.save();c.scale(W/1080,H/1350);
+ if(look===2){c.fillStyle="#d8d8d6";c.fillRect(0,0,1080,1350);c.restore();return}
+ let sky=c.createLinearGradient(50,20,120,1000);sky.addColorStop(0,'#74cbcd');sky.addColorStop(.5,'#c9eddf');sky.addColorStop(.84,'#fff4cc');sky.addColorStop(1,'#f5ce94');
+ c.fillStyle=look?'#a2dfdc':sky;c.fillRect(0,0,1080,1350);
+ radial(c,819,430,308,look?'#fff1ab':'#fff4c2');
+ c.fillStyle=look?'#5dbfbe':'#89cfc4';
+ c.beginPath();c.moveTo(0,833);c.lineTo(0,745);c.quadraticCurveTo(185,695,448,838);c.lineTo(1080,855);c.fill();
+ polygon(c,look?'#138e9c':'#269aa5',[0,799,1080,799,1080,1350,0,1350]);
+ const rng=rnd(533);
+ for(let i=0;i<115;i++){
+    const x=rng()*1080,y=811+rng()*225;
+    c.globalAlpha=rng()*.61+.13;line(c,i%3?'#a1eddb':'#fffbd4',rng()*4+1,[x,y,x+15+rng()*55,y-1]);
+ }c.globalAlpha=1;
+ c.fillStyle=look?'#fff3cf':'#fff0c6';c.beginPath();c.moveTo(0,1100);c.bezierCurveTo(226,1026,639,1077,1080,909);c.lineTo(1080,1350);c.lineTo(0,1350);c.fill();
+ polygon(c,'#f7d287',[0,1277,1080,1043,1080,1350,0,1350]);
+ c.save();c.translate(546,1170);c.rotate(-.12);c.scale(1,.164);
+ if(look===0){const shade=c.createRadialGradient(30,0,18,30,0,419);shade.addColorStop(0,'rgba(96,49,2,.54)');shade.addColorStop(1,'rgba(145,65,20,0)');radial(c,30,0,419,shade)}
+ else{radial(c,30,0,355,"#e49e58");radial(c,-46,-16,224,"#ce7641")}
+ c.restore();
+ c.save();c.translate(198,1160);c.scale(1,.22);c.globalAlpha=.78;radial(c,67,0,137,look?'#cd8641':'#c68439');c.restore();
+ text(c,"一口",54,291,'bold 156px "STKaiti","KaiTi",serif',dark,"left");
+ text(c,"到海边",48,450,'bold 139px "STKaiti","KaiTi",serif',dark,"left");
+ c.strokeStyle=red;c.lineWidth=10;c.lineCap='round';c.beginPath();c.moveTo(72,513);c.bezierCurveTo(136,477,212,551,292,510);c.stroke();
+ text(c,"借 海    /    柠 檬 冰 茶",73,586,'bold 29px "Microsoft YaHei",sans-serif',sea,"left");
+ c.lineWidth=5;c.strokeStyle=dark;c.beginPath();
+ c.moveTo(403,135);c.quadraticCurveTo(423,122,440,141);c.quadraticCurveTo(453,117,482,121);
+ c.moveTo(484,76);c.quadraticCurveTo(502,69,511,79);c.quadraticCurveTo(520,63,539,65);c.stroke();
+ c.restore()
+}
+const speck=tex(324,324,(c,w,h)=>{
+ const r=rnd(2141),a=c.createImageData(w,h);
+ for(let i=0;i<w*h*4;i+=4){const l=r()*255;a.data[i]=a.data[i+1]=a.data[i+2]=l;a.data[i+3]=21}c.putImageData(a,0,0)
+}).image;
+function glint(c,x,y,r){
+ c.save();c.translate(x,y);c.scale(r,r);c.fillStyle="#fffef3";c.beginPath();c.moveTo(0,-1.4);
+ c.quadraticCurveTo(.1,-.11,1,0);c.quadraticCurveTo(.1,.11,0,1.4);c.quadraticCurveTo(-.1,.11,-1,0);c.quadraticCurveTo(-.1,-.11,0,-1.4);
+ c.fill();c.restore()
+}
+function paint(){
+ const angle=Number($('spin').value),el=Number($('tilt').value);
+ $('deg').textContent=angle+'°';$('pitch').textContent=el+'°';
+ stand.rotation.x=13*Math.PI/180;
+ const orbit=(el-13)*Math.PI/180;
+ cam.position.set(0,12*Math.sin(orbit),12*Math.cos(orbit));cam.lookAt(0,0,0);
+ can.rotation.y=angle*Math.PI/180;
+ mode.value=look;
+ beads.forEach((b,i)=>b.visible=look===0||look===1&&i%4===0);
+ airborne.forEach(b=>b.visible=look!==2);
+ renderer.render(geo,cam);paintBase(ctx);ctx.drawImage(renderer.domElement,0,0);
+ if(look!==2){
+   ctx.save();ctx.scale(W/1080,H/1350);const sparkle=(node,x,y,z,r)=>{
+     const w=node.localToWorld(new T.Vector3(x,y,z)).project(cam);
+     glint(ctx,(1+w.x)*540,(1-w.y)*675,r)
+   };
+   sparkle(stand,-.85,1.55,.56,look?24:15);glint(ctx,1009,723,look?18:11);glint(ctx,169,852,15);ctx.restore()
+ }
+ if(look===1){ctx.save();ctx.globalAlpha=.72;ctx.fillStyle=ctx.createPattern(speck,'repeat');ctx.fillRect(0,0,W,H);ctx.restore()}
+ document.body.dataset.frame=look+'_'+angle+'_'+el
+}
+const notes=[$('how').textContent,'留住切面的金黄和一条罐壁高光。少画几颗水珠，把金属反射收成几块色面。','先看轮廓和遮挡。转动罐身、改变俯视角度后，再切回成稿对照。'];
+function choose(v){look=v;for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(+b.dataset.look===v));$('how').textContent=notes[v];paint()}
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>choose(+b.dataset.look);
+let pending=false;function soon(){if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;paint()})}}
+$('spin').oninput=$('tilt').oninput=soon;
+$('reset').onclick=()=>{$('spin').value=0;$('tilt').value=13;paint()};
+let down=null;
+pic.onpointerdown=e=>{if(!e.isPrimary)return;down={x:e.clientX,a:+$('spin').value};pic.setPointerCapture(e.pointerId)};
+pic.onpointermove=e=>{if(down&&e.isPrimary){$('spin').value=Math.round(down.a+(e.clientX-down.x)*210/pic.clientWidth);soon()}};
+pic.onlostpointercapture=()=>down=null;
+$('png').onclick=()=>{paint();pic.toBlob(blob=>{const a=document.createElement("a");a.download='借海_'+['立体','三渲二','灰模'][look]+'.png';a.href=URL.createObjectURL(blob);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000)})};
+paint();
+
+</script></html>

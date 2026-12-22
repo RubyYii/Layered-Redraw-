@@ -225,6 +225,17 @@ select:focus-visible,
   background: rgb(255 253 248 / 74%);
 }
 
+.daily-link {
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  border-radius: 6px;
+  color: #195546;
+  background: #e1eee5;
+  text-decoration: none;
+}
+
 .workflow-button {
   min-height: 30px;
   padding: 0 11px;
@@ -2323,9 +2334,9 @@ body[data-canvas-view="3d"] .drag-box {
   }
 }
 
-@media (max-width: 1030px) {
+@media (max-width: 1280px) {
   .topbar {
-    grid-template-columns: 175px 1fr auto auto;
+    grid-template-columns: 120px minmax(0, 1fr) auto auto;
   }
 
   .brand-copy small,
@@ -2374,7 +2385,7 @@ body[data-canvas-view="3d"] .drag-box {
   }
 }
 
-@media (max-width: 880px) {
+@media (max-width: 960px) {
   html,
   body {
     overflow: auto;
@@ -2383,12 +2394,15 @@ body[data-canvas-view="3d"] .drag-box {
   .app-shell {
     min-height: 100vh;
     height: auto;
+    grid-template-rows: auto auto;
   }
 
   .topbar {
     position: sticky;
     top: 0;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 10px;
+    gap: 8px;
   }
 
   .document-identity {
@@ -2409,6 +2423,34 @@ body[data-canvas-view="3d"] .drag-box {
   .canvas-panel {
     min-height: 620px;
   }
+}
+
+@media (max-width: 800px) {
+  .topbar { display:flex; flex-wrap:wrap; justify-content:space-between; }
+  .top-actions {flex:1 0 100%; gap:5px; flex-wrap:wrap; justify-content:space-between;}
+  .brand {gap:6px}
+  .workflow-button {min-width:auto; width:auto; padding:0 8px;}
+  .workflow-button::before {display:none}
+  .workflow-button span {display:inline}
+  .workspace {grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(400px,76vw,590px) 330px auto;}
+  .canvas-panel {grid-row:1;min-height:0}
+  .layer-panel {grid-row:2;overflow:auto;border-right:0;}
+  .layer-list {min-height:140px}
+  .instruction-panel {grid-row:3;}
+  .canvas-toolbar {gap:6px;justify-content:center;padding:8px}
+  .canvas-toolbar > div:first-child {display:block}
+  .canvas-stage {padding:12px}
+  .mode-switch {flex-wrap:wrap;justify-content:center}
+  .mode-button {white-space:nowrap;min-height:30px;}
+}
+@media (max-width: 480px) {
+  .brand-copy strong {font-size:16px;}
+  .topbar {gap:6px}
+  .canvas-toolbar > div:first-child,.mode-button [aria-hidden=true] {display:none}
+  .top-actions .button-quiet,.top-actions label.button-quiet {min-width:28px;padding:0 6px}
+  .mode-button {padding:0 6px}
+  .top-actions {justify-content:center;}
+  .instruction-panel {padding:12px;}
 }
 
 @media (prefers-reduced-motion: reduce) {

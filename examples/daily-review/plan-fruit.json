@@ -1,0 +1,965 @@
+{
+  "format": "daily-position-1",
+  "viewBox": [
+    0,
+    0,
+    1200,
+    800
+  ],
+  "circle": false,
+  "comparison": {
+    "subject": "layer-glass",
+    "reference": "layer-lemons",
+    "heightRatio": 0.9972593115185601,
+    "separation": {
+      "overlap": 0,
+      "gap": 0.09100412130355835
+    }
+  },
+  "units": "bbox = SVG x y width height. cx,cy = SVG center. offsetFromLeader = center delta in SVG units. x,y = fractions of frame. inFrame, visible = fractions of total alpha. obscured = fraction of in-frame alpha. All sampled. comparison.separation.gap = approximate fraction of frame width. overlap = common pixels / back layer pixels. localPose settings are layer adjustments. worldMatrix and anchor include all transforms. effectivePose is relative to the original layer in this frame, including inherited changes.",
+  "objects": [
+    {
+      "id": "layer-grain",
+      "name": "纸纹",
+      "frontRank": 1,
+      "dependsOn": [],
+      "follow": null,
+      "offsetFromLeader": null,
+      "motion": null,
+      "localPose": {
+        "scalePct": 100,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          600,
+          400
+        ],
+        "anchor": [
+          600,
+          400
+        ],
+        "worldMatrix": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 100,
+        "heightPct": 100,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 100,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": null,
+      "matter": null,
+      "locked": true,
+      "decoration": true,
+      "measurement": {
+        "bbox": [
+          -1.9764705882352906,
+          -1.9740259740259702,
+          1203.9529411764704,
+          803.9480519480518
+        ],
+        "cx": 599.9999999999999,
+        "cy": 399.99999999999994,
+        "blockers": [],
+        "x": 0.4999999999999999,
+        "y": 0.49999999999999994,
+        "inFrame": 0.9847878298912598,
+        "obscured": 0,
+        "visible": 0.9847878298912598
+      }
+    },
+    {
+      "id": "layer-palm",
+      "name": "窗边棕榈",
+      "frontRank": 2,
+      "dependsOn": [],
+      "follow": null,
+      "offsetFromLeader": null,
+      "motion": null,
+      "localPose": {
+        "scalePct": 100,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          604.5,
+          137
+        ],
+        "anchor": [
+          604.5,
+          137
+        ],
+        "worldMatrix": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 100,
+        "heightPct": 100,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 100,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": null,
+      "matter": null,
+      "locked": true,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          -28.958682352941167,
+          -21.010510638297866,
+          1266.9173647058822,
+          316.02102127659566
+        ],
+        "cx": 604.4999999999999,
+        "cy": 136.99999999999997,
+        "blockers": [],
+        "x": 0.5037499999999999,
+        "y": 0.17124999999999996,
+        "inFrame": 0.8098445041034702,
+        "obscured": 0,
+        "visible": 0.8098445041034702
+      }
+    },
+    {
+      "id": "layer-lemons",
+      "name": "桌上的柠檬",
+      "frontRank": 3,
+      "dependsOn": [
+        "layer-table"
+      ],
+      "follow": null,
+      "offsetFromLeader": null,
+      "motion": null,
+      "localPose": {
+        "scalePct": 138,
+        "angleDeg": 9,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": true,
+        "pivot": [
+          362,
+          686
+        ],
+        "anchor": [
+          825.99961,
+          670.99994
+        ],
+        "worldMatrix": [
+          -1.36301,
+          -0.21588,
+          -0.21588,
+          1.36301,
+          1467.50293,
+          -185.87639
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 138,
+        "heightPct": 138,
+        "angleDeg": 9,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 138,
+        "mirror": true,
+        "distorted": false
+      },
+      "proportions": {
+        "hero": false,
+        "previewPx": 175,
+        "frameSpan": 0.54669,
+        "size": null,
+        "stretch": false,
+        "stretchRatio": 1,
+        "warp": false
+      },
+      "matter": null,
+      "locked": false,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          505.3709949186587,
+          458.2717103154043,
+          656.0307520605079,
+          286.5256751155337
+        ],
+        "cx": 833.3863709489126,
+        "cy": 601.5345478731712,
+        "blockers": [],
+        "x": 0.6944886424574271,
+        "y": 0.751918184841464,
+        "inFrame": 1,
+        "obscured": 0,
+        "visible": 1,
+        "contact": {
+          "support": "layer-table",
+          "point": [
+            825.9996075034139,
+            670.9999426007271
+          ],
+          "state": "on"
+        }
+      }
+    },
+    {
+      "id": "layer-slice",
+      "name": "杯沿柠檬",
+      "frontRank": 4,
+      "dependsOn": [
+        "layer-glass"
+      ],
+      "follow": "layer-glass",
+      "offsetFromLeader": [
+        -79.27865,
+        -142.51778
+      ],
+      "motion": "attach",
+      "localPose": {
+        "scalePct": 100,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          676,
+          281
+        ],
+        "anchor": [
+          299.82004,
+          363.60002
+        ],
+        "worldMatrix": [
+          0.69,
+          0,
+          0,
+          0.69,
+          -166.62,
+          169.71001
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 69,
+        "heightPct": 69,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 69,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": {
+        "hero": false,
+        "previewPx": 39,
+        "frameSpan": 0.18448,
+        "size": null,
+        "stretch": false,
+        "stretchRatio": 1,
+        "warp": false
+      },
+      "matter": null,
+      "locked": false,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          246.52020069015452,
+          271.36437923735957,
+          116.4023981185301,
+          147.5843617328132
+        ],
+        "cx": 304.72139974941956,
+        "cy": 345.1565601037662,
+        "blockers": [],
+        "x": 0.253934499791183,
+        "y": 0.43144570012970773,
+        "inFrame": 1,
+        "obscured": 0,
+        "visible": 1
+      }
+    },
+    {
+      "id": "layer-straw",
+      "name": "吸管与冰块",
+      "frontRank": 5,
+      "dependsOn": [
+        "layer-glass"
+      ],
+      "follow": "layer-glass",
+      "offsetFromLeader": [
+        23.92578,
+        -110.74295
+      ],
+      "motion": "attach",
+      "localPose": {
+        "scalePct": 100,
+        "angleDeg": 6,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          846,
+          350
+        ],
+        "anchor": [
+          417.12152,
+          411.20604
+        ],
+        "worldMatrix": [
+          0.68622,
+          0.07212,
+          -0.07212,
+          0.68622,
+          -138.17859,
+          110.01552
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 69,
+        "heightPct": 69,
+        "angleDeg": 6,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 69,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": {
+        "hero": false,
+        "previewPx": 61,
+        "frameSpan": 0.26541,
+        "size": null,
+        "stretch": false,
+        "stretchRatio": 1,
+        "warp": false
+      },
+      "matter": null,
+      "locked": false,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          292.9398382795425,
+          270.7658555899608,
+          229.97198405438826,
+          212.33108045699788
+        ],
+        "cx": 407.92583030673666,
+        "cy": 376.9313958184597,
+        "blockers": [
+          {
+            "id": "layer-slice",
+            "share": 0.07174418071629741
+          }
+        ],
+        "x": 0.33993819192228053,
+        "y": 0.4711642447730746,
+        "inFrame": 1,
+        "obscured": 0.07174418071629741,
+        "visible": 0.9282558192837026
+      }
+    },
+    {
+      "id": "layer-glass",
+      "name": "柠檬茶",
+      "frontRank": 6,
+      "dependsOn": [
+        "layer-table"
+      ],
+      "follow": null,
+      "offsetFromLeader": null,
+      "motion": null,
+      "localPose": {
+        "scalePct": 69,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          798,
+          641
+        ],
+        "anchor": [
+          384.00005,
+          612.00004
+        ],
+        "worldMatrix": [
+          0.69,
+          0,
+          0,
+          0.69,
+          -166.62,
+          169.71001
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 69,
+        "heightPct": 69,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 69,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": {
+        "hero": true,
+        "previewPx": 76,
+        "frameSpan": 0.35718,
+        "size": null,
+        "stretch": false,
+        "stretchRatio": 1,
+        "warp": false
+      },
+      "matter": null,
+      "locked": false,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          285.1621196030124,
+          344.80414433058024,
+          197.67586188345268,
+          285.74039749810777
+        ],
+        "cx": 384.00005054473877,
+        "cy": 487.6743430796341,
+        "blockers": [
+          {
+            "id": "layer-straw",
+            "share": 0.08412659970174981
+          },
+          {
+            "id": "layer-slice",
+            "share": 0.07448855019166088
+          }
+        ],
+        "x": 0.32000004212061567,
+        "y": 0.6095929288495426,
+        "inFrame": 1,
+        "obscured": 0.15861514989341083,
+        "visible": 0.8413848501065891,
+        "contact": {
+          "support": "layer-table",
+          "point": [
+            384.00005054473877,
+            612.0000433921814
+          ],
+          "state": "on"
+        }
+      }
+    },
+    {
+      "id": "layer-coaster",
+      "name": "蓝瓷杯垫",
+      "frontRank": 7,
+      "dependsOn": [
+        "layer-glass"
+      ],
+      "follow": "layer-glass",
+      "offsetFromLeader": [
+        0.69,
+        127.4115
+      ],
+      "motion": "floor",
+      "localPose": {
+        "scalePct": 100,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          798,
+          641
+        ],
+        "anchor": [
+          384.00005,
+          612.00003
+        ],
+        "worldMatrix": [
+          0.69,
+          0,
+          0,
+          0.69,
+          -166.62,
+          169.70999
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 69,
+        "heightPct": 69,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 69,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": {
+        "hero": false,
+        "previewPx": 62,
+        "frameSpan": 0.19232,
+        "size": null,
+        "stretch": false,
+        "stretchRatio": 1,
+        "warp": false
+      },
+      "matter": null,
+      "locked": false,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          269.29697181168723,
+          571.8257032415141,
+          230.78615758054397,
+          86.5202850839366
+        ],
+        "cx": 384.69005060195923,
+        "cy": 615.0858457834825,
+        "blockers": [
+          {
+            "id": "layer-glass",
+            "share": 0.46966535787621716
+          }
+        ],
+        "x": 0.32057504216829935,
+        "y": 0.7688573072293531,
+        "inFrame": 1,
+        "obscured": 0.46966535787621716,
+        "visible": 0.5303346421237829
+      }
+    },
+    {
+      "id": "layer-shadow",
+      "name": "杯影",
+      "frontRank": 8,
+      "dependsOn": [
+        "layer-glass"
+      ],
+      "follow": "layer-glass",
+      "offsetFromLeader": [
+        94.60788,
+        160.23233
+      ],
+      "motion": "floor",
+      "localPose": {
+        "scalePct": 100,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          798,
+          641
+        ],
+        "anchor": [
+          384.00005,
+          612.00003
+        ],
+        "worldMatrix": [
+          0.69,
+          0,
+          0,
+          0.69,
+          -166.62,
+          169.70999
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 69,
+        "heightPct": 69,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 69,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": {
+        "hero": false,
+        "previewPx": 94,
+        "frameSpan": 0.29499,
+        "size": null,
+        "stretch": false,
+        "stretchRatio": 1,
+        "warp": false
+      },
+      "matter": null,
+      "locked": false,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          301.6124333315156,
+          595.6965852747263,
+          353.9909886431578,
+          104.42016620881057
+        ],
+        "cx": 478.6079276530945,
+        "cy": 647.9066683791316,
+        "blockers": [
+          {
+            "id": "layer-coaster",
+            "share": 0.2744145045371137
+          },
+          {
+            "id": "layer-lemons",
+            "share": 0.2067902344474331
+          },
+          {
+            "id": "layer-glass",
+            "share": 0.1436494197411544
+          }
+        ],
+        "x": 0.3988399397109121,
+        "y": 0.8098833354739144,
+        "inFrame": 1,
+        "obscured": 0.6248541587257267,
+        "visible": 0.37514584127427325
+      }
+    },
+    {
+      "id": "layer-table",
+      "name": "日照桌面",
+      "frontRank": 9,
+      "dependsOn": [],
+      "follow": null,
+      "offsetFromLeader": null,
+      "motion": null,
+      "localPose": {
+        "scalePct": 100,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          603.5,
+          641.5
+        ],
+        "anchor": [
+          603.5,
+          641.5
+        ],
+        "worldMatrix": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 100,
+        "heightPct": 100,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 100,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": null,
+      "matter": null,
+      "locked": true,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          -6.971670588235291,
+          440.321627118644,
+          1220.9433411764705,
+          398.631220338983
+        ],
+        "cx": 603.5,
+        "cy": 639.6372372881356,
+        "blockers": [
+          {
+            "id": "layer-lemons",
+            "share": 0.2752574746176137
+          },
+          {
+            "id": "layer-glass",
+            "share": 0.05148900072809127
+          },
+          {
+            "id": "layer-coaster",
+            "share": 0.021894758458375137
+          },
+          {
+            "id": "layer-shadow",
+            "share": 0.008677994846867964
+          }
+        ],
+        "x": 0.5029166666666667,
+        "y": 0.7995465466101694,
+        "inFrame": 0.9938125166520557,
+        "obscured": 0.3573192286509471,
+        "visible": 0.6387041947782867
+      }
+    },
+    {
+      "id": "layer-wake",
+      "name": "船尾水纹",
+      "frontRank": 10,
+      "dependsOn": [
+        "layer-boat"
+      ],
+      "follow": "layer-boat",
+      "offsetFromLeader": [
+        -12.6,
+        67.72499
+      ],
+      "motion": "floor",
+      "localPose": {
+        "scalePct": 100,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          448,
+          366
+        ],
+        "anchor": [
+          848.99998,
+          366.99999
+        ],
+        "worldMatrix": [
+          1.05,
+          0,
+          0,
+          1.05,
+          378.60001,
+          -17.29999
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 105,
+        "heightPct": 105,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 105,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": {
+        "hero": false,
+        "previewPx": 30,
+        "frameSpan": 0.09279,
+        "size": null,
+        "stretch": false,
+        "stretchRatio": 1,
+        "warp": false
+      },
+      "matter": null,
+      "locked": false,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          779.152544279923,
+          366.45747870314284,
+          111.34488221003576,
+          18.9350274779763
+        ],
+        "cx": 834.8249853849409,
+        "cy": 375.924992442131,
+        "blockers": [],
+        "x": 0.695687487820784,
+        "y": 0.4699062405526637,
+        "inFrame": 1,
+        "obscured": 0,
+        "visible": 1
+      }
+    },
+    {
+      "id": "layer-boat",
+      "name": "白帆",
+      "frontRank": 11,
+      "dependsOn": [],
+      "follow": null,
+      "offsetFromLeader": null,
+      "motion": null,
+      "localPose": {
+        "scalePct": 105,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          448,
+          366
+        ],
+        "anchor": [
+          848.99998,
+          367
+        ],
+        "worldMatrix": [
+          1.05,
+          0,
+          0,
+          1.05,
+          378.60001,
+          -17.29998
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 105,
+        "heightPct": 105,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 105,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": {
+        "hero": false,
+        "previewPx": 32,
+        "frameSpan": 0.14965,
+        "size": null,
+        "stretch": false,
+        "stretchRatio": 1,
+        "warp": false
+      },
+      "matter": null,
+      "locked": false,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          792.2924043586456,
+          248.34161473035243,
+          110.26516090818133,
+          119.71678064824272
+        ],
+        "cx": 847.4249848127363,
+        "cy": 308.20000505447376,
+        "blockers": [],
+        "x": 0.7061874873439469,
+        "y": 0.3852500063180922,
+        "inFrame": 1,
+        "obscured": 0,
+        "visible": 1
+      }
+    },
+    {
+      "id": "layer-sky",
+      "name": "海湾与天光",
+      "frontRank": 12,
+      "dependsOn": [],
+      "follow": null,
+      "offsetFromLeader": null,
+      "motion": null,
+      "localPose": {
+        "scalePct": 100,
+        "angleDeg": 0,
+        "widthPct": 100,
+        "leanDeg": 0,
+        "mirror": false,
+        "pivot": [
+          632.5,
+          400
+        ],
+        "anchor": [
+          632.5,
+          400
+        ],
+        "worldMatrix": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "effectivePose": {
+        "widthPct": 100,
+        "heightPct": 100,
+        "angleDeg": 0,
+        "leanDeg": 0,
+        "stretchRatio": 1,
+        "equivalentScalePct": 100,
+        "mirror": false,
+        "distorted": false
+      },
+      "proportions": null,
+      "matter": null,
+      "locked": true,
+      "decoration": false,
+      "measurement": {
+        "bbox": [
+          -21.946823529411756,
+          -1.8961971830985895,
+          1308.8936470588233,
+          803.7923943661971
+        ],
+        "cx": 632.4999999999999,
+        "cy": 399.99999999999994,
+        "blockers": [
+          {
+            "id": "layer-table",
+            "share": 0.24999413062800502
+          },
+          {
+            "id": "layer-lemons",
+            "share": 0.10886017873113665
+          },
+          {
+            "id": "layer-palm",
+            "share": 0.06363054935298783
+          },
+          {
+            "id": "layer-glass",
+            "share": 0.040762018651074296
+          },
+          {
+            "id": "layer-slice",
+            "share": 0.011563408894035588
+          },
+          {
+            "id": "layer-coaster",
+            "share": 0.008691302640674414
+          },
+          {
+            "id": "layer-straw",
+            "share": 0.005861690826924586
+          },
+          {
+            "id": "layer-boat",
+            "share": 0.00549736152815571
+          },
+          {
+            "id": "layer-shadow",
+            "share": 0.0034011177479193297
+          },
+          {
+            "id": "layer-wake",
+            "share": 0.0008263390595318901
+          }
+        ],
+        "x": 0.5270833333333332,
+        "y": 0.49999999999999994,
+        "inFrame": 0.9976454716031731,
+        "obscured": 0.499088098060441,
+        "visible": 0.4997324906421337
+      }
+    }
+  ]
+}

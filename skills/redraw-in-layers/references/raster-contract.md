@@ -2,6 +2,8 @@
 
 Use `output_mode: raster-layered` for AI-generated or hand-painted bitmap artwork that must remain editable by semantic layer.
 
+For independently movable subjects, paint the background beneath the subject and its cast shadow. Keep the shadow on its own layer when light direction may change. A full-canvas PNG has transparent margins, so use its visible alpha bounds and the shared canvas coordinates for placement. The optional `follow`, `support`, `contact` and `decoration` fields are described in [Positions, support and movement](layer-contract.md#positions-support-and-movement).
+
 ## File contract
 
 ```text
